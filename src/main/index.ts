@@ -15,11 +15,17 @@ import {
   shell,
 } from 'electron';
 import { isHttpUrl, isMagnetUri, isTorrentFilePath } from '../shared/constants';
-import type { PopupSessionData } from '../shared/types';
+import type { BrowserInstallResult, PopupSessionData } from '../shared/types';
 import { DownloadManager } from './download-manager';
 import type { ElectronNetAdapter, HttpProbeResponse, HttpStreamResponse } from './http-engine';
 import { registerIpcHandlers } from './ipc';
-import { ensureNativeMessagingHostRegistered } from './native-host';
+import {
+  detectInstalledChromiumBrowsers,
+  ensureNativeMessagingHostRegistered,
+  getPersistentExtensionDir,
+  openBrowserExtensionsPage,
+  syncPersistentExtensionFiles,
+} from './native-host';
 import { createElectronPowerAdapter } from './power';
 import { stripUnsafeRedirectHeaders, validateHttpOrHttpsUrl } from './security';
 import { createAppTray, type AppTrayController } from './tray';
@@ -91,30 +97,54 @@ function resolveBundledExtensionDir(): string {
   return path.join(app.getAppPath(), 'extension');
 }
 
-function readManifestVersion(dir: string): string | null {
+async function resolveExtensionDir(): Promise<string> {
+  const bundledDir = resolveBundledExtensionDir();
+  const persistentDir = getPersistentExtensionDir(app.getPath('userData'));
   try {
-    const raw = fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8');
-    const parsed = JSON.parse(raw) as { version?: unknown };
-    return typeof parsed.version === 'string' ? parsed.version : null;
+    return await syncPersistentExtensionFiles(bundledDir, persistentDir);
   } catch {
-    return null;
+    return bundledDir;
   }
 }
 
-function resolveExtensionDir(): string {
-  const bundled = resolveBundledExtensionDir();
-  const stable = path.join(app.getPath('userData'), 'browser-extension');
-  try {
-    const bundledVersion = readManifestVersion(bundled);
-    if (!bundledVersion) return fs.existsSync(stable) ? stable : bundled;
-    if (readManifestVersion(stable) !== bundledVersion) {
-      fs.mkdirSync(stable, { recursive: true });
-      fs.cpSync(bundled, stable, { recursive: true, force: true });
-    }
-    return stable;
-  } catch {
-    return bundled;
+async function addExtensionToBrowser(): Promise<BrowserInstallResult> {
+  const extensionDir = await resolveExtensionDir();
+  if (app.isPackaged && process.env.MYLOAD_SMOKE_TEST !== '1') {
+    await ensureNativeMessagingHostRegistered({
+      executablePath: process.execPath,
+      launchExecutablePath: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath,
+      hostScriptPath: path.join(process.resourcesPath, 'native-host.cjs'),
+      userDataDir: app.getPath('userData'),
+    }).catch(() => {});
   }
+
+  let copiedToClipboard = false;
+  try {
+    clipboard.writeText(extensionDir);
+    copiedToClipboard = true;
+  } catch {
+  }
+
+  const browsers = detectInstalledChromiumBrowsers();
+  const browsersOpened: string[] = [];
+  if (browsers.length > 0 && openBrowserExtensionsPage(browsers[0])) {
+    browsersOpened.push(browsers[0].name);
+  } else if (fs.existsSync(extensionDir)) {
+    await shell.openPath(extensionDir);
+  }
+
+  const message =
+    browsersOpened.length > 0
+      ? `Opened ${browsersOpened[0]} extensions page and copied permanent folder path. Enable Developer mode, click "Load unpacked", and paste the path.`
+      : 'Permanent extension folder synced and path copied. Open your browser extensions page, enable Developer mode, and click "Load unpacked".';
+
+  return {
+    ok: true,
+    extensionDir,
+    browsersOpened,
+    copiedToClipboard,
+    message,
+  };
 }
 
 function focusMainWindow(): void {
@@ -745,6 +775,7 @@ function createElectronNetAdapter(): ElectronNetAdapter {
     updater,
     getWindow: () => mainWindow,
     getExtensionDir: resolveExtensionDir,
+    onAddExtensionToBrowser: addExtensionToBrowser,
     getPopupSession: (sessionId) => popupWindows.get(sessionId)?.data ?? null,
     onOpenDownloadPopup: (downloadId) => openDownloadProgressPopup(downloadId),
     onOpenMainWindow: () => focusMainWindow(),
@@ -769,6 +800,7 @@ function createElectronNetAdapter(): ElectronNetAdapter {
   syncStartupLoginItem(lastStartupEnabled);
 
   if (process.env.MYLOAD_SMOKE_TEST !== '1') {
+    void resolveExtensionDir();
     if (app.isPackaged) {
       void ensureNativeMessagingHostRegistered({
         executablePath: process.execPath,

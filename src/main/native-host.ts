@@ -136,6 +136,151 @@ export function getNativeHostManifestDir(fallbackDir?: string): string {
   return path.join(base, 'MyLoad', 'native-host');
 }
 
+export function getPersistentExtensionDir(fallbackDir?: string): string {
+  const base = process.env.LOCALAPPDATA || fallbackDir || os.tmpdir();
+  return path.join(base, 'MyLoad', 'extension');
+}
+
+async function copyDirectoryRecursive(srcDir: string, destDir: string): Promise<void> {
+  await fs.promises.mkdir(destDir, { recursive: true });
+  const entries = await fs.promises.readdir(srcDir, { withFileTypes: true });
+  for (const entry of entries) {
+    const srcPath = path.join(srcDir, entry.name);
+    const destPath = path.join(destDir, entry.name);
+    if (entry.isDirectory()) {
+      await copyDirectoryRecursive(srcPath, destPath);
+    } else if (entry.isFile()) {
+      await fs.promises.copyFile(srcPath, destPath);
+    }
+  }
+}
+
+export async function syncPersistentExtensionFiles(
+  sourceDir: string,
+  targetDir?: string
+): Promise<string> {
+  const resolvedTarget = path.resolve(targetDir || getPersistentExtensionDir());
+  const resolvedSource = path.resolve(sourceDir);
+  if (!fs.existsSync(resolvedSource)) {
+    return resolvedTarget;
+  }
+  const samePath =
+    process.platform === 'win32'
+      ? resolvedSource.toLowerCase() === resolvedTarget.toLowerCase()
+      : resolvedSource === resolvedTarget;
+  if (!samePath) {
+    await copyDirectoryRecursive(resolvedSource, resolvedTarget);
+  }
+  return resolvedTarget;
+}
+
+export interface DetectedBrowser {
+  id: string;
+  name: string;
+  exePath: string;
+  extensionsUrl: string;
+}
+
+export function detectInstalledChromiumBrowsers(): DetectedBrowser[] {
+  if (process.platform !== 'win32') return [];
+  const localAppData = process.env.LOCALAPPDATA || '';
+  const programFiles = process.env.PROGRAMFILES || 'C:\\Program Files';
+  const programFilesX86 = process.env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)';
+
+  const candidates: Array<{
+    id: string;
+    name: string;
+    extensionsUrl: string;
+    paths: string[];
+  }> = [
+    {
+      id: 'chrome',
+      name: 'Google Chrome',
+      extensionsUrl: 'chrome://extensions',
+      paths: [
+        path.join(programFiles, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+        path.join(programFilesX86, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+        path.join(localAppData, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      ],
+    },
+    {
+      id: 'edge',
+      name: 'Microsoft Edge',
+      extensionsUrl: 'edge://extensions',
+      paths: [
+        path.join(programFilesX86, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+        path.join(programFiles, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+        path.join(localAppData, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+      ],
+    },
+    {
+      id: 'brave',
+      name: 'Brave',
+      extensionsUrl: 'brave://extensions',
+      paths: [
+        path.join(programFiles, 'BraveSoftware', 'Brave-Browser', 'Application', 'brave.exe'),
+        path.join(programFilesX86, 'BraveSoftware', 'Brave-Browser', 'Application', 'brave.exe'),
+        path.join(localAppData, 'BraveSoftware', 'Brave-Browser', 'Application', 'brave.exe'),
+      ],
+    },
+    {
+      id: 'vivaldi',
+      name: 'Vivaldi',
+      extensionsUrl: 'vivaldi://extensions',
+      paths: [
+        path.join(localAppData, 'Vivaldi', 'Application', 'vivaldi.exe'),
+        path.join(programFiles, 'Vivaldi', 'Application', 'vivaldi.exe'),
+      ],
+    },
+    {
+      id: 'opera-gx',
+      name: 'Opera GX',
+      extensionsUrl: 'opera://extensions',
+      paths: [
+        path.join(localAppData, 'Programs', 'Opera GX', 'opera.exe'),
+        path.join(localAppData, 'Programs', 'Opera GX', 'launcher.exe'),
+      ],
+    },
+    {
+      id: 'opera',
+      name: 'Opera',
+      extensionsUrl: 'opera://extensions',
+      paths: [
+        path.join(localAppData, 'Programs', 'Opera', 'opera.exe'),
+        path.join(localAppData, 'Programs', 'Opera', 'launcher.exe'),
+      ],
+    },
+  ];
+
+  const found: DetectedBrowser[] = [];
+  for (const item of candidates) {
+    const exePath = item.paths.find((p) => Boolean(p) && fs.existsSync(p));
+    if (exePath) {
+      found.push({
+        id: item.id,
+        name: item.name,
+        exePath,
+        extensionsUrl: item.extensionsUrl,
+      });
+    }
+  }
+  return found;
+}
+
+export function openBrowserExtensionsPage(browser: DetectedBrowser): boolean {
+  try {
+    const child = spawn(browser.exePath, [browser.extensionsUrl], {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: false,
+    });
+    child.unref();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function writeActiveBridgePort(userDataDir: string, port: number): void {
   if (!userDataDir || !Number.isInteger(port) || port < 1024 || port > 65535) return;
   try {

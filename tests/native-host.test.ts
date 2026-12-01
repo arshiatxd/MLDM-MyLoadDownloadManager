@@ -10,9 +10,11 @@ import {
   buildWindowsProtocolRegistryArgs,
   encodeNativeMessage,
   ensureNativeMessagingHostRegistered,
+  getPersistentExtensionDir,
   readActiveBridgePort,
   readOneNativeMessage,
   runNativeHostBridge,
+  syncPersistentExtensionFiles,
   writeActiveBridgePort,
 } from '../src/main/native-host';
 
@@ -149,6 +151,24 @@ describe('Native Messaging Host & Auto-Launch Bridge', () => {
     expect(args[0]).toContain(`HKCU\\Software\\Classes\\${MYLOAD_PROTOCOL}`);
     expect(args[1]).toContain('URL Protocol');
     expect(args[2]).toContain(`"${exePath}" "%1"`);
+  });
+
+  it('syncs extension files recursively into a permanent directory outside temp paths', async () => {
+    const srcDir = path.join(tmpDir, 'bundled-ext');
+    const iconsDir = path.join(srcDir, 'icons');
+    await fs.promises.mkdir(iconsDir, { recursive: true });
+    await fs.promises.writeFile(path.join(srcDir, 'manifest.json'), '{"manifest_version":3}', 'utf-8');
+    await fs.promises.writeFile(path.join(iconsDir, 'icon16.png'), Buffer.from([1, 2, 3]));
+
+    const targetDir = path.join(tmpDir, 'permanent', 'MyLoad', 'extension');
+    const synced = await syncPersistentExtensionFiles(srcDir, targetDir);
+
+    expect(synced).toBe(path.resolve(targetDir));
+    expect(fs.existsSync(path.join(targetDir, 'manifest.json'))).toBe(true);
+    expect(await fs.promises.readFile(path.join(targetDir, 'icons', 'icon16.png'))).toEqual(
+      Buffer.from([1, 2, 3])
+    );
+    expect(getPersistentExtensionDir(tmpDir)).toContain(path.join('MyLoad', 'extension'));
   });
 });
 

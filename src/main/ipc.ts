@@ -11,6 +11,7 @@ import { extractMultipleSources } from '../shared/constants';
 import type {
   AddDownloadRequest,
   AppSettings,
+  BrowserInstallResult,
   DownloadSchedule,
   PopupSessionData,
   QueueMode,
@@ -25,7 +26,8 @@ export function registerIpcHandlers(params: {
   manager: DownloadManager;
   updater: UpdateService;
   getWindow: () => BrowserWindow | null;
-  getExtensionDir: () => string;
+  getExtensionDir: () => Promise<string> | string;
+  onAddExtensionToBrowser: () => Promise<BrowserInstallResult>;
   getPopupSession: (sessionId: string) => PopupSessionData | null;
   onOpenDownloadPopup: (downloadId: string) => void;
   onOpenMainWindow: () => void;
@@ -36,6 +38,7 @@ export function registerIpcHandlers(params: {
     updater,
     getWindow,
     getExtensionDir,
+    onAddExtensionToBrowser,
     getPopupSession,
     onOpenDownloadPopup,
     onOpenMainWindow,
@@ -50,12 +53,13 @@ export function registerIpcHandlers(params: {
   );
   ipcMain.handle('myload:get-bridge-status', () => manager.getBridgeStatus());
   ipcMain.handle('myload:open-extension-folder', async () => {
-    const dir = getExtensionDir();
+    const dir = await getExtensionDir();
     if (fs.existsSync(dir)) {
       await shell.openPath(dir);
     }
     return dir;
   });
+  ipcMain.handle('myload:add-extension-to-browser', () => onAddExtensionToBrowser());
   ipcMain.handle('myload:check-file-exists', (_e, saveDir: string, fileName: string) =>
     manager.checkFileExists(saveDir, fileName)
   );

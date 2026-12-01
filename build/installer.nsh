@@ -57,6 +57,9 @@
   ClearErrors
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "MyLoad Download Manager" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --startup'
 
+  CreateDirectory "$LOCALAPPDATA\MyLoad\extension"
+  CopyFiles /SILENT "$INSTDIR\resources\extension\*.*" "$LOCALAPPDATA\MyLoad\extension"
+
   CreateDirectory "$LOCALAPPDATA\MyLoad\native-host"
   FileOpen $R1 "$LOCALAPPDATA\MyLoad\native-host\com.myload.host.cmd" w
   FileWrite $R1 '@echo off$\r$\nsetlocal$\r$\nset "ELECTRON_RUN_AS_NODE=1"$\r$\nset "MYLOAD_LAUNCH_EXE=$INSTDIR\${APP_EXECUTABLE_FILENAME}"$\r$\nset "MYLOAD_USER_DATA_DIR=$APPDATA\myload"$\r$\n"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "$INSTDIR\resources\native-host.cjs" %*$\r$\n'
@@ -105,6 +108,7 @@
   Delete "$LOCALAPPDATA\MyLoad\native-host\com.myload.host.cmd"
   Delete "$LOCALAPPDATA\MyLoad\native-host\native-host.cjs"
   RMDir "$LOCALAPPDATA\MyLoad\native-host"
+  RMDir /r "$LOCALAPPDATA\MyLoad\extension"
   RMDir "$LOCALAPPDATA\MyLoad"
   ClearErrors
   IfFileExists "$DESKTOP\${SHORTCUT_NAME}.lnk" 0 +3

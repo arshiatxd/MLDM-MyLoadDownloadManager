@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FolderOpen, Globe, RotateCcw, Trash2 } from 'lucide-react';
+import { FolderOpen, Globe, Puzzle, RotateCcw, Trash2 } from 'lucide-react';
 import { FILE_CATEGORIES, formatBytes } from '../../../shared/constants';
 import { LANGUAGES, t } from '../../../shared/i18n';
 import type {
@@ -48,6 +48,9 @@ export function GeneralSettingsTab({
   const [checkingCacheDir, setCheckingCacheDir] = useState(false);
   const [cacheClearStatus, setCacheClearStatus] = useState<string | null>(null);
   const [clearingCache, setClearingCache] = useState(false);
+  const [addingExtension, setAddingExtension] = useState(false);
+  const [extensionInstallMsg, setExtensionInstallMsg] = useState<string | null>(null);
+  const [extensionInstallPath, setExtensionInstallPath] = useState<string | null>(null);
 
   useEffect(() => {
     let canceled = false;
@@ -136,6 +139,21 @@ export function GeneralSettingsTab({
       setCacheClearStatus('Unable to clear cache folder.');
     } finally {
       setClearingCache(false);
+    }
+  };
+
+  const handleAddToBrowser = async () => {
+    if (addingExtension) return;
+    setAddingExtension(true);
+    setExtensionInstallMsg(null);
+    try {
+      const res = await window.myload.addExtensionToBrowser();
+      setExtensionInstallMsg(res.message);
+      setExtensionInstallPath(res.extensionDir);
+    } catch {
+      setExtensionInstallMsg('Unable to prepare browser extension folder.');
+    } finally {
+      setAddingExtension(false);
     }
   };
 
@@ -539,15 +557,38 @@ export function GeneralSettingsTab({
               />
             </label>
 
-            <button
-              type="button"
-              onClick={() => void window.myload.openExtensionFolder()}
-              className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 text-[12.5px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] cursor-pointer"
-            >
-              <FolderOpen className="h-4 w-4" aria-hidden="true" />
-              <span>Open Extension Folder</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={addingExtension}
+                onClick={() => void handleAddToBrowser()}
+                className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 text-[12.5px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+              >
+                <Puzzle className="h-4 w-4" aria-hidden="true" />
+                <span>{addingExtension ? 'Preparing…' : 'Add to Browser'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void window.myload.openExtensionFolder()}
+                className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[12.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+              >
+                <FolderOpen className="h-4 w-4" aria-hidden="true" />
+                <span>Open Extension Folder</span>
+              </button>
+            </div>
           </div>
+
+          {extensionInstallMsg && (
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-[12px] text-[var(--text-primary)]">
+              <div>{extensionInstallMsg}</div>
+              {extensionInstallPath && (
+                <div className="mt-1 truncate font-mono text-[11px] text-[var(--text-secondary)]">
+                  {extensionInstallPath}
+                </div>
+              )}
+            </div>
+          )}
 
           {bridgeStatus?.error && (
             <div className="text-[12px] text-[var(--danger)]">{bridgeStatus.error}</div>
@@ -555,15 +596,13 @@ export function GeneralSettingsTab({
 
           <ol className="list-decimal space-y-0.5 pl-4 text-[12px] text-[var(--text-secondary)]">
             <li>
-              Open <code className="text-[var(--text-primary)]">chrome://extensions</code> or{' '}
-              <code className="text-[var(--text-primary)]">edge://extensions</code> in your browser.
+              Click <strong>Add to Browser</strong> to sync the extension to a permanent folder, copy its path, and open your browser&apos;s extensions page.
             </li>
             <li>
               Enable <strong>Developer mode</strong> in the top-right corner.
             </li>
             <li>
-              Click <strong>Load unpacked</strong> and select the folder opened by{' '}
-              <strong>Open Extension Folder</strong>.
+              Click <strong>Load unpacked</strong> and paste the copied path (it stays installed permanently after closing the browser).
             </li>
           </ol>
         </div>

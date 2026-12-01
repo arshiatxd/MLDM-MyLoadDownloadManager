@@ -13,6 +13,7 @@ import type {
   AppSettings,
   BrowserInstallResult,
   DownloadSchedule,
+  InstalledBrowserInfo,
   PopupSessionData,
   QueueMode,
   SocialDownloadRequest,
@@ -27,7 +28,8 @@ export function registerIpcHandlers(params: {
   updater: UpdateService;
   getWindow: () => BrowserWindow | null;
   getExtensionDir: () => Promise<string> | string;
-  onAddExtensionToBrowser: () => Promise<BrowserInstallResult>;
+  getInstalledBrowsers: () => InstalledBrowserInfo[];
+  onAddExtensionToBrowser: (browserId?: string) => Promise<BrowserInstallResult>;
   getPopupSession: (sessionId: string) => PopupSessionData | null;
   onOpenDownloadPopup: (downloadId: string) => void;
   onOpenMainWindow: () => void;
@@ -38,6 +40,7 @@ export function registerIpcHandlers(params: {
     updater,
     getWindow,
     getExtensionDir,
+    getInstalledBrowsers,
     onAddExtensionToBrowser,
     getPopupSession,
     onOpenDownloadPopup,
@@ -59,7 +62,10 @@ export function registerIpcHandlers(params: {
     }
     return dir;
   });
-  ipcMain.handle('myload:add-extension-to-browser', () => onAddExtensionToBrowser());
+  ipcMain.handle('myload:get-installed-browsers', () => getInstalledBrowsers());
+  ipcMain.handle('myload:add-extension-to-browser', (_e, browserId?: string) =>
+    onAddExtensionToBrowser(browserId)
+  );
   ipcMain.handle('myload:check-file-exists', (_e, saveDir: string, fileName: string) =>
     manager.checkFileExists(saveDir, fileName)
   );

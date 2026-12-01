@@ -224,6 +224,16 @@ export function detectInstalledChromiumBrowsers(): DetectedBrowser[] {
       ],
     },
     {
+      id: 'chromium',
+      name: 'Chromium',
+      extensionsUrl: 'chrome://extensions',
+      paths: [
+        path.join(localAppData, 'Chromium', 'Application', 'chrome.exe'),
+        path.join(programFiles, 'Chromium', 'Application', 'chrome.exe'),
+        path.join(programFilesX86, 'Chromium', 'Application', 'chrome.exe'),
+      ],
+    },
+    {
       id: 'vivaldi',
       name: 'Vivaldi',
       extensionsUrl: 'vivaldi://extensions',
@@ -248,6 +258,16 @@ export function detectInstalledChromiumBrowsers(): DetectedBrowser[] {
       paths: [
         path.join(localAppData, 'Programs', 'Opera', 'opera.exe'),
         path.join(localAppData, 'Programs', 'Opera', 'launcher.exe'),
+      ],
+    },
+    {
+      id: 'yandex',
+      name: 'Yandex Browser',
+      extensionsUrl: 'browser://extensions',
+      paths: [
+        path.join(localAppData, 'Yandex', 'YandexBrowser', 'Application', 'browser.exe'),
+        path.join(programFilesX86, 'Yandex', 'YandexBrowser', 'Application', 'browser.exe'),
+        path.join(programFiles, 'Yandex', 'YandexBrowser', 'Application', 'browser.exe'),
       ],
     },
   ];

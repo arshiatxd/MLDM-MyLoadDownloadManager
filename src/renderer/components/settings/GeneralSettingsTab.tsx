@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { FolderOpen, Globe, Puzzle, RotateCcw, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, FolderOpen, Globe, Puzzle, RotateCcw, Trash2 } from 'lucide-react';
 import { FILE_CATEGORIES, formatBytes } from '../../../shared/constants';
 import { LANGUAGES, t } from '../../../shared/i18n';
 import type {
@@ -9,6 +9,7 @@ import type {
   DirectoryValidationResult,
   DuplicatePolicy,
   FileCategory,
+  InstalledBrowserInfo,
   MultiPartDefaultAction,
 } from '../../../shared/types';
 import { CustomSelect } from '../CustomSelect';
@@ -49,8 +50,32 @@ export function GeneralSettingsTab({
   const [cacheClearStatus, setCacheClearStatus] = useState<string | null>(null);
   const [clearingCache, setClearingCache] = useState(false);
   const [addingExtension, setAddingExtension] = useState(false);
+  const [browserMenuOpen, setBrowserMenuOpen] = useState(false);
+  const [installedBrowsers, setInstalledBrowsers] = useState<InstalledBrowserInfo[] | null>(null);
+  const [loadingBrowsers, setLoadingBrowsers] = useState(false);
   const [extensionInstallMsg, setExtensionInstallMsg] = useState<string | null>(null);
   const [extensionInstallPath, setExtensionInstallPath] = useState<string | null>(null);
+  const browserPickerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!browserMenuOpen) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (browserPickerRef.current && !browserPickerRef.current.contains(e.target as Node)) {
+        setBrowserMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setBrowserMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [browserMenuOpen]);
 
   useEffect(() => {
     let canceled = false;
@@ -142,12 +167,31 @@ export function GeneralSettingsTab({
     }
   };
 
-  const handleAddToBrowser = async () => {
+  const toggleBrowserPicker = async () => {
     if (addingExtension) return;
+    if (browserMenuOpen) {
+      setBrowserMenuOpen(false);
+      return;
+    }
+    setBrowserMenuOpen(true);
+    setLoadingBrowsers(true);
+    try {
+      const list = await window.myload.getInstalledBrowsers();
+      setInstalledBrowsers(list);
+    } catch {
+      setInstalledBrowsers([]);
+    } finally {
+      setLoadingBrowsers(false);
+    }
+  };
+
+  const handleInstallIntoBrowser = async (browser?: InstalledBrowserInfo) => {
+    if (addingExtension) return;
+    setBrowserMenuOpen(false);
     setAddingExtension(true);
     setExtensionInstallMsg(null);
     try {
-      const res = await window.myload.addExtensionToBrowser();
+      const res = await window.myload.addExtensionToBrowser(browser?.id);
       setExtensionInstallMsg(res.message);
       setExtensionInstallPath(res.extensionDir);
     } catch {
@@ -558,15 +602,65 @@ export function GeneralSettingsTab({
             </label>
 
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={addingExtension}
-                onClick={() => void handleAddToBrowser()}
-                className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 text-[12.5px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
-              >
-                <Puzzle className="h-4 w-4" aria-hidden="true" />
-                <span>{addingExtension ? 'Preparing…' : 'Add to Browser'}</span>
-              </button>
+              <div ref={browserPickerRef} className="relative">
+                <button
+                  type="button"
+                  disabled={addingExtension}
+                  aria-haspopup="menu"
+                  aria-expanded={browserMenuOpen}
+                  onClick={() => void toggleBrowserPicker()}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 text-[12.5px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                >
+                  <Puzzle className="h-4 w-4" aria-hidden="true" />
+                  <span>{addingExtension ? 'Preparing…' : 'Add to Browser'}</span>
+                  <ChevronDown className="h-3.5 w-3.5 opacity-85" aria-hidden="true" />
+                </button>
+
+                {browserMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Choose installed browser"
+                    className="animate-menu-open absolute left-0 top-full z-30 mt-1.5 w-64 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5 shadow-xl"
+                  >
+                    <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                      Installed Browsers
+                    </div>
+                    {loadingBrowsers ? (
+                      <div className="px-2.5 py-2 text-[12px] text-[var(--text-secondary)]">
+                        Detecting installed browsers…
+                      </div>
+                    ) : installedBrowsers && installedBrowsers.length > 0 ? (
+                      <div className="space-y-0.5">
+                        {installedBrowsers.map((browser) => (
+                          <button
+                            key={browser.id}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => void handleInstallIntoBrowser(browser)}
+                            className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                          >
+                            <span className="truncate">{browser.name}</span>
+                            <span className="shrink-0 font-mono text-[10.5px] text-[var(--text-muted)]">
+                              {browser.extensionsUrl}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="space-y-2 px-2.5 py-2 text-[12px] text-[var(--text-secondary)]">
+                        <div>No supported Chromium browser detected automatically.</div>
+                        <button
+                          type="button"
+                          onClick={() => void handleInstallIntoBrowser()}
+                          className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                        >
+                          Sync &amp; Open Extension Folder
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
 
               <button
                 type="button"
@@ -596,7 +690,7 @@ export function GeneralSettingsTab({
 
           <ol className="list-decimal space-y-0.5 pl-4 text-[12px] text-[var(--text-secondary)]">
             <li>
-              Click <strong>Add to Browser</strong> to sync the extension to a permanent folder, copy its path, and open your browser&apos;s extensions page.
+              Click <strong>Add to Browser</strong> and choose your browser to sync the extension to a permanent folder, copy its path, and open its extensions page.
             </li>
             <li>
               Enable <strong>Developer mode</strong> in the top-right corner.

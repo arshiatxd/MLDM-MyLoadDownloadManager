@@ -31,7 +31,9 @@ const api: MyLoadApi = {
     ipcRenderer.invoke('myload:probe-source', source, requestHeaders),
   getBridgeStatus: () => ipcRenderer.invoke('myload:get-bridge-status'),
   openExtensionFolder: () => ipcRenderer.invoke('myload:open-extension-folder'),
-  addExtensionToBrowser: () => ipcRenderer.invoke('myload:add-extension-to-browser'),
+  getInstalledBrowsers: () => ipcRenderer.invoke('myload:get-installed-browsers'),
+  addExtensionToBrowser: (browserId?: string) =>
+    ipcRenderer.invoke('myload:add-extension-to-browser', browserId),
   checkFileExists: (saveDir: string, fileName: string) =>
     ipcRenderer.invoke('myload:check-file-exists', saveDir, fileName),
   getDiskSpace: (dirPath: string) => ipcRenderer.invoke('myload:get-disk-space', dirPath),

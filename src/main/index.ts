@@ -15,7 +15,11 @@ import {
   shell,
 } from 'electron';
 import { isHttpUrl, isMagnetUri, isTorrentFilePath } from '../shared/constants';
-import type { BrowserInstallResult, PopupSessionData } from '../shared/types';
+import type {
+  BrowserInstallResult,
+  InstalledBrowserInfo,
+  PopupSessionData,
+} from '../shared/types';
 import { DownloadManager } from './download-manager';
 import type { ElectronNetAdapter, HttpProbeResponse, HttpStreamResponse } from './http-engine';
 import { registerIpcHandlers } from './ipc';
@@ -107,7 +111,15 @@ async function resolveExtensionDir(): Promise<string> {
   }
 }
 
-async function addExtensionToBrowser(): Promise<BrowserInstallResult> {
+function getInstalledBrowsers(): InstalledBrowserInfo[] {
+  return detectInstalledChromiumBrowsers().map((b) => ({
+    id: b.id,
+    name: b.name,
+    extensionsUrl: b.extensionsUrl,
+  }));
+}
+
+async function addExtensionToBrowser(browserId?: string): Promise<BrowserInstallResult> {
   const extensionDir = await resolveExtensionDir();
   if (app.isPackaged && process.env.MYLOAD_SMOKE_TEST !== '1') {
     await ensureNativeMessagingHostRegistered({
@@ -126,9 +138,11 @@ async function addExtensionToBrowser(): Promise<BrowserInstallResult> {
   }
 
   const browsers = detectInstalledChromiumBrowsers();
+  const targetBrowser =
+    (browserId ? browsers.find((b) => b.id === browserId) : undefined) ?? browsers[0];
   const browsersOpened: string[] = [];
-  if (browsers.length > 0 && openBrowserExtensionsPage(browsers[0])) {
-    browsersOpened.push(browsers[0].name);
+  if (targetBrowser && openBrowserExtensionsPage(targetBrowser)) {
+    browsersOpened.push(targetBrowser.name);
   } else if (fs.existsSync(extensionDir)) {
     await shell.openPath(extensionDir);
   }
@@ -775,6 +789,7 @@ function createElectronNetAdapter(): ElectronNetAdapter {
     updater,
     getWindow: () => mainWindow,
     getExtensionDir: resolveExtensionDir,
+    getInstalledBrowsers,
     onAddExtensionToBrowser: addExtensionToBrowser,
     getPopupSession: (sessionId) => popupWindows.get(sessionId)?.data ?? null,
     onOpenDownloadPopup: (downloadId) => openDownloadProgressPopup(downloadId),

@@ -590,7 +590,13 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
         <div className="app-no-drag flex items-center gap-1">
           <button
             type="button"
-            onClick={() => void window.myload.openMainWindow()}
+            onClick={() => {
+              void window.myload.openMainWindow().finally(() => {
+                if (mode === 'progress' && allCompleted) {
+                  void window.myload.closeWindow();
+                }
+              });
+            }}
             title={t(settings.language, 'openMyLoad')}
             className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-[11.5px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
           >
@@ -1025,7 +1031,11 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
                   <>
                     <button
                       type="button"
-                      onClick={() => void window.myload.openFile(primaryItem.filePath)}
+                      onClick={() => {
+                        void window.myload.openFile(primaryItem.filePath).finally(() => {
+                          void window.myload.closeWindow();
+                        });
+                      }}
                       className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--accent-hover)] cursor-pointer"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
@@ -1033,7 +1043,11 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
                     </button>
                     <button
                       type="button"
-                      onClick={() => void window.myload.showInFolder(primaryItem.filePath)}
+                      onClick={() => {
+                        void window.myload.showInFolder(primaryItem.filePath).finally(() => {
+                          void window.myload.closeWindow();
+                        });
+                      }}
                       className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
                     >
                       <FolderOpen className="h-3.5 w-3.5" />

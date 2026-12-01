@@ -338,6 +338,12 @@ export interface BrowserInstallResult {
   message: string;
 }
 
+export interface InstalledBrowserInfo {
+  id: string;
+  name: string;
+  extensionsUrl: string;
+}
+
 export type LogLevel = 'info' | 'warn' | 'error';
 
 export interface LogEntry {
@@ -434,7 +440,8 @@ export interface MyLoadApi {
   probeSource: (source: string, requestHeaders?: Record<string, string>) => Promise<ProbeResult>;
   getBridgeStatus: () => Promise<BridgeStatus>;
   openExtensionFolder: () => Promise<string>;
-  addExtensionToBrowser: () => Promise<BrowserInstallResult>;
+  getInstalledBrowsers: () => Promise<InstalledBrowserInfo[]>;
+  addExtensionToBrowser: (browserId?: string) => Promise<BrowserInstallResult>;
   checkFileExists: (saveDir: string, fileName: string) => Promise<boolean>;
   getDiskSpace: (dirPath: string) => Promise<DiskSpaceInfo | null>;
   validateDirectory: (dirPath: string, requiredBytes?: number | null) => Promise<DirectoryValidationResult>;

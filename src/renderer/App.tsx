@@ -35,6 +35,7 @@ import {
 } from './components/AddDownloadModal';
 import { CopyrightModal } from './components/CopyrightModal';
 import { DownloadTable } from './components/DownloadTable';
+import { EditDownloadInfoModal } from './components/EditDownloadInfoModal';
 import { FilterTabsBar } from './components/FilterTabsBar';
 import { InspectorPanel } from './components/InspectorPanel';
 import { LogsDrawer } from './components/LogsDrawer';
@@ -77,6 +78,7 @@ export function App() {
     deleteFilesDefault: boolean;
   } | null>(null);
   const [scheduleModalItem, setScheduleModalItem] = useState<DownloadItem | null>(null);
+  const [editInfoModalItem, setEditInfoModalItem] = useState<DownloadItem | null>(null);
 
   const [dragOverlayVisible, setDragOverlayVisible] = useState(false);
   const dragDepthRef = useRef(0);
@@ -862,6 +864,7 @@ export function App() {
             void navigator.clipboard.writeText(src);
             announce('Source link copied to clipboard');
           }}
+          onOpenEditInfo={(item) => setEditInfoModalItem(item)}
           onOpenSchedule={(item) => setScheduleModalItem(item)}
           onSetPriority={handleSetPriority}
           onReorderRows={handleReorderRows}
@@ -988,6 +991,19 @@ export function App() {
         onSave={async (id, schedule: DownloadSchedule | null) => {
           await window.myload.updateDownloadSchedule(id, schedule);
           announce(schedule ? 'Download schedule updated' : 'Download schedule cleared');
+        }}
+      />
+
+      <EditDownloadInfoModal
+        lang={settings.language}
+        item={editInfoModalItem}
+        recentDirs={settings.recentDirs}
+        onClose={() => setEditInfoModalItem(null)}
+        onSave={async (id, patch, resumeAfterEdit) => {
+          const updated = await window.myload.updateDownloadInfo(id, patch, resumeAfterEdit);
+          if (updated) {
+            announce(t(settings.language, 'editInfoUpdatedToast'));
+          }
         }}
       />
 

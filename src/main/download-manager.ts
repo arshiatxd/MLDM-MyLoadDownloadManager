@@ -27,6 +27,7 @@ import type {
   DownloadKind,
   DownloadPriority,
   DownloadSchedule,
+  EditDownloadInfoRequest,
   GlobalStats,
   LogEntry,
   MultiPartScanResult,
@@ -44,6 +45,7 @@ import {
   HttpDownloadEngine,
   REQUEST_TIMEOUT_MS,
   normalizeComparablePath,
+  replaceFileWithRetries,
   type ElectronNetAdapter,
 } from './http-engine';
 import { refreshExpiredDownloadLink } from './link-refresher';
@@ -52,7 +54,12 @@ import { scanMultiParts } from './multipart-scanner';
 import { writeActiveBridgePort } from './native-host';
 import { NetworkBalancer } from './network-balancer';
 import { PowerManager, type PowerPlatformAdapter } from './power';
-import { isPathInsideDir, redactSensitiveUrl } from './security';
+import {
+  isPathInsideDir,
+  redactSensitiveUrl,
+  stripUnsafeRedirectHeaders,
+  validateHttpOrHttpsUrl,
+} from './security';
 import {
   normalizeDownloadPriority,
   sortQueuedForScheduling,
@@ -147,6 +154,7 @@ export class DownloadManager {
   private nextQueueOrder = 0;
   private shuttingDown = false;
   private readonly pendingDuplicateChoices = new Map<string, 'auto-rename' | 'overwrite'>();
+  private readonly pendingSourceVerifications = new Set<string>();
   private readonly equalBuckets = new Map<string, TokenBucket>();
   private readonly pendingMediaJobs = new Map<string, SocialDownloadRequest>();
   private readonly activeMediaLimits = new Map<string, number | null>();
@@ -168,7 +176,7 @@ export class DownloadManager {
     this.torrentsCacheDir = path.join(this.stateDir, 'torrents');
     this.callbacks = opts.callbacks ?? {};
     this.enableBridge = opts.enableBridge !== false;
-    this.appVersion = opts.appVersion ?? '1.1.21';
+    this.appVersion = opts.appVersion ?? '1.1.22';
     this.store = new StateStore(opts.stateFilePath, opts.defaultDownloadDir, this.defaultCacheDir);
     this.logger = new LogManager(opts.logFilePath, (entry) => {
       this.callbacks.onLogAppended?.(entry);
@@ -714,6 +722,219 @@ export class DownloadManager {
     return updated ? { ...updated, requestHeaders: undefined } : null;
   }
 
+  async updateDownloadInfo(
+    id: string,
+    patch: EditDownloadInfoRequest,
+    resumeAfterEdit?: boolean
+  ): Promise<DownloadItem | null> {
+    const item = this.findItem(id);
+    if (!item || item.status === 'completed') return null;
+
+    const rawSource = typeof patch.source === 'string' ? patch.source.trim() : '';
+    let nextSource = '';
+    if (item.kind === 'torrent') {
+      if (!isMagnetUri(rawSource) && !isTorrentFilePath(rawSource)) {
+        throw new Error('Please enter a valid magnet URI or .torrent file path.');
+      }
+      if (isTorrentFilePath(rawSource) && !fs.existsSync(rawSource)) {
+        throw new Error('Selected .torrent file does not exist on disk.');
+      }
+      nextSource = rawSource;
+    } else {
+      nextSource = validateHttpOrHttpsUrl(rawSource).toString();
+    }
+
+    const rawRef = typeof patch.referrerUrl === 'string' ? patch.referrerUrl.trim() : '';
+    const nextReferrer =
+      item.kind === 'http' && rawRef ? validateHttpOrHttpsUrl(rawRef).toString() : undefined;
+
+    const rawName = typeof patch.name === 'string' ? patch.name.trim() : '';
+    if (!rawName || rawName === '.' || rawName === '..') {
+      throw new Error('Please enter a valid file name.');
+    }
+    const nextName = sanitizeFileName(rawName);
+    if (!nextName || nextName === '.' || nextName === '..') {
+      throw new Error('Please enter a valid file name.');
+    }
+
+    const rawSaveDir = typeof patch.saveDir === 'string' ? patch.saveDir.trim() : '';
+    const dirCheck = await validateSaveDirectory(rawSaveDir, null);
+    if (!dirCheck.valid) {
+      throw new Error(dirCheck.error || 'Selected folder is not valid or writable.');
+    }
+    const nextSaveDir = dirCheck.normalizedPath;
+
+    const wasActive =
+      item.status === 'downloading' ||
+      item.status === 'probing' ||
+      item.status === 'queued' ||
+      item.status === 'seeding';
+
+    if (item.kind === 'http') {
+      await this.httpEngine.pauseAndWait(id);
+      this.releaseEqualBucket(id);
+    } else if (item.kind === 'media') {
+      this.socialDownloader.cancel(id);
+      this.socialDownloader.clearTarget(id);
+      this.activeMediaLimits.delete(id);
+    } else {
+      await this.torrentEngine.pause(id);
+    }
+
+    const oldFilePath = item.filePath;
+    const oldSaveDir = item.saveDir;
+    const nextFilePath = path.join(nextSaveDir, nextName);
+    const sourceChanged = item.source !== nextSource;
+    const locationChanged =
+      normalizeComparablePath(oldFilePath) !== normalizeComparablePath(nextFilePath);
+
+    if (patch.resetProgress) {
+      const legacyPart = `${oldFilePath}.myload.part`;
+      if (isPathInsideDir(oldSaveDir, legacyPart)) {
+        await fs.promises.rm(legacyPart, { force: true }).catch(() => {});
+      }
+      if (item.partPath) {
+        const expectedCachePart = `${sanitizeFileName(item.id)}.myload.part`;
+        const allowedCacheDirs = [this.defaultCacheDir, this.settings.downloadCacheDir.trim()];
+        const isSafePart =
+          isPathInsideDir(oldSaveDir, item.partPath) ||
+          allowedCacheDirs.some((dir) => Boolean(dir) && isPathInsideDir(dir, item.partPath!)) ||
+          path.basename(item.partPath) === expectedCachePart;
+        if (isSafePart) {
+          await fs.promises.rm(item.partPath, { force: true }).catch(() => {});
+        }
+      }
+      item.downloadedBytes = 0;
+      item.uploadedBytes = 0;
+      item.totalBytes = null;
+      item.segments = [];
+      item.resumeSupported = false;
+      item.partPath = undefined;
+      this.pendingSourceVerifications.delete(item.id);
+    } else if (item.kind === 'http' && item.partPath && fs.existsSync(item.partPath) && locationChanged) {
+      const cacheDirs = [this.defaultCacheDir, this.settings.downloadCacheDir.trim()];
+      const isInCacheDir = cacheDirs.some(
+        (dir) => Boolean(dir) && isPathInsideDir(dir, item.partPath!)
+      );
+      if (!isInCacheDir && isPathInsideDir(oldSaveDir, item.partPath)) {
+        const nextLegacyPart = `${nextFilePath}.myload.part`;
+        if (isPathInsideDir(nextSaveDir, nextLegacyPart)) {
+          await replaceFileWithRetries(item.partPath, nextLegacyPart);
+          item.partPath = nextLegacyPart;
+        }
+      }
+    } else if (
+      item.kind === 'torrent' &&
+      locationChanged &&
+      oldFilePath &&
+      fs.existsSync(oldFilePath) &&
+      isPathInsideDir(oldSaveDir, oldFilePath) &&
+      isPathInsideDir(nextSaveDir, nextFilePath) &&
+      !fs.existsSync(nextFilePath)
+    ) {
+      const st = await fs.promises.stat(oldFilePath).catch(() => null);
+      if (st?.isFile()) {
+        await replaceFileWithRetries(oldFilePath, nextFilePath);
+      } else if (st?.isDirectory()) {
+        await fs.promises.mkdir(nextSaveDir, { recursive: true });
+        try {
+          await fs.promises.rename(oldFilePath, nextFilePath);
+        } catch {
+          await fs.promises.cp(oldFilePath, nextFilePath, { recursive: true });
+          await fs.promises.rm(oldFilePath, { recursive: true, force: true }).catch(() => {});
+        }
+      }
+    }
+
+    if (item.kind === 'http' && sourceChanged) {
+      if (item.requestHeaders) {
+        item.requestHeaders = stripUnsafeRedirectHeaders(
+          item.requestHeaders,
+          item.source,
+          nextSource
+        );
+      }
+      if (item.downloadedBytes === 0) {
+        item.totalBytes = null;
+        item.segments = [];
+        item.resumeSupported = false;
+        this.pendingSourceVerifications.delete(item.id);
+      } else if (!patch.resetProgress) {
+        this.pendingSourceVerifications.add(item.id);
+      }
+    }
+
+    item.source = nextSource;
+    item.originalSource = nextSource;
+    item.referrerUrl = nextReferrer;
+    if (item.kind === 'torrent' && item.torrent) {
+      if (isMagnetUri(nextSource)) {
+        item.torrent.magnetUri = nextSource;
+        if (sourceChanged) {
+          item.torrent.torrentFilePath = undefined;
+        }
+      } else {
+        item.torrent.torrentFilePath = nextSource;
+      }
+    }
+    if (item.kind === 'media') {
+      const jobReq = this.pendingMediaJobs.get(id);
+      if (jobReq) {
+        jobReq.fileName = nextName;
+        if (sourceChanged) {
+          jobReq.url = nextSource;
+          if (jobReq.items.length === 1) {
+            jobReq.items[0] = {
+              ...jobReq.items[0],
+              sourceUrl: nextSource,
+              ...(jobReq.items[0].mediaUrl ? { mediaUrl: nextSource } : {}),
+            };
+          }
+        }
+      }
+    }
+
+    item.name = nextName;
+    item.saveDir = nextSaveDir;
+    item.filePath = nextFilePath;
+    item.category =
+      item.kind === 'torrent' ? 'torrents' : classifyFileName(nextName, 'http');
+    item.errorMessage = undefined;
+    item.retryCount = 0;
+
+    this.recordRecentDir(nextSaveDir);
+
+    item.downloadSpeed = 0;
+    item.uploadSpeed = 0;
+    item.etaSeconds = null;
+    for (const seg of item.segments) {
+      seg.speed = 0;
+      if (seg.status === 'active') seg.status = 'pending';
+    }
+
+    const shouldResume = resumeAfterEdit !== undefined ? resumeAfterEdit : wasActive;
+    if (shouldResume) {
+      if (item.schedule?.startAt) {
+        item.schedule = item.schedule.stopAt ? { stopAt: item.schedule.stopAt } : undefined;
+      }
+      item.status = 'queued';
+    } else if (wasActive) {
+      item.status = 'paused';
+    }
+
+    this.logger.info(
+      'Queue',
+      `Updated info for ${item.name} -> ${redactSensitiveUrl(item.source)} (${item.saveDir})`,
+      item.id
+    );
+    this.emitAndSaveImmediate();
+    if (shouldResume) {
+      this.scheduleQueue();
+    }
+    this.broadcastStats();
+    return { ...item, requestHeaders: undefined };
+  }
+
   async processSchedules(now = Date.now()): Promise<void> {
     if (this.shuttingDown) return;
 
@@ -1204,6 +1425,7 @@ export class DownloadManager {
           ? { ...item.requestHeaders, Referer: item.referrerUrl }
           : item.requestHeaders;
       const itemBucket = this.getOrCreateEqualBucket(item.id);
+      const verifySourceBeforeResume = this.pendingSourceVerifications.delete(item.id);
       item.status = 'probing';
       void this.httpEngine.start(
         {
@@ -1219,6 +1441,7 @@ export class DownloadManager {
           cacheDir: effectiveCacheDir,
           reservedPaths,
           throttleOverride: itemBucket,
+          verifySourceBeforeResume,
           onRefreshSource: this.settings.autoRefreshExpiredLinks
             ? (curr, reason) => this.refreshHttpSource(curr, reason)
             : undefined,

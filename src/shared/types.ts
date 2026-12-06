@@ -315,6 +315,14 @@ export interface AddDownloadRequest {
   anonymousMode?: boolean;
 }
 
+export interface EditDownloadInfoRequest {
+  source: string;
+  referrerUrl?: string;
+  name: string;
+  saveDir: string;
+  resetProgress?: boolean;
+}
+
 export interface BrowserInterceptPayload {
   url: string;
   fileName?: string;
@@ -473,6 +481,11 @@ export interface MyLoadApi {
   resumeAll: () => Promise<void>;
   updateTorrentFiles: (id: string, selectedIndices: number[]) => Promise<void>;
   updateDownloadSchedule: (id: string, schedule: DownloadSchedule | null) => Promise<DownloadItem | null>;
+  updateDownloadInfo: (
+    id: string,
+    patch: EditDownloadInfoRequest,
+    resumeAfterEdit?: boolean
+  ) => Promise<DownloadItem | null>;
   setDownloadPriority: (id: string, priority: DownloadPriority) => Promise<void>;
   reorderDownloads: (orderedIds: string[]) => Promise<void>;
   updateSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>;

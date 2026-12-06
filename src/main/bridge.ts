@@ -213,7 +213,7 @@ export class BrowserBridgeServer {
       this.sendJson(res, 200, {
         ok: true,
         app: 'MyLoad',
-        version: '1.1.21',
+        version: '1.1.22',
         ...health,
       });
       return;

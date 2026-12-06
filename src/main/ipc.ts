@@ -13,6 +13,7 @@ import type {
   AppSettings,
   BrowserInstallResult,
   DownloadSchedule,
+  EditDownloadInfoRequest,
   InstalledBrowserInfo,
   PopupSessionData,
   QueueMode,
@@ -135,6 +136,11 @@ export function registerIpcHandlers(params: {
     'myload:update-download-schedule',
     (_e, id: string, schedule: DownloadSchedule | null) =>
       manager.updateDownloadSchedule(id, schedule)
+  );
+  ipcMain.handle(
+    'myload:update-download-info',
+    (_e, id: string, patch: EditDownloadInfoRequest, resumeAfterEdit?: boolean) =>
+      manager.updateDownloadInfo(id, patch, resumeAfterEdit)
   );
   ipcMain.handle(
     'myload:set-priority',

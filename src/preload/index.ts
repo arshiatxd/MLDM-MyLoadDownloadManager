@@ -6,6 +6,7 @@ import type {
   DownloadItem,
   DownloadPriority,
   DownloadSchedule,
+  EditDownloadInfoRequest,
   GlobalStats,
   LogEntry,
   MyLoadApi,
@@ -70,6 +71,11 @@ const api: MyLoadApi = {
     ipcRenderer.invoke('myload:update-torrent-files', id, selectedIndices),
   updateDownloadSchedule: (id: string, schedule: DownloadSchedule | null) =>
     ipcRenderer.invoke('myload:update-download-schedule', id, schedule),
+  updateDownloadInfo: (
+    id: string,
+    patch: EditDownloadInfoRequest,
+    resumeAfterEdit?: boolean
+  ) => ipcRenderer.invoke('myload:update-download-info', id, patch, resumeAfterEdit),
   setDownloadPriority: (id: string, priority: DownloadPriority) =>
     ipcRenderer.invoke('myload:set-priority', id, priority),
   reorderDownloads: (orderedIds: string[]) =>

@@ -95,6 +95,7 @@ export interface HttpRunOptions {
   cacheDir?: string;
   reservedPaths?: Set<string>;
   throttleOverride?: TokenBucket;
+  verifySourceBeforeResume?: boolean;
   onRefreshSource?: (
     item: DownloadItem,
     reason: string
@@ -109,6 +110,7 @@ interface ActiveTask {
   requests: Set<http.ClientRequest>;
   stoppedByUser: boolean;
   useElectronNet: boolean;
+  completion: Promise<void>;
 }
 
 export class HttpDownloadEngine {
@@ -301,11 +303,16 @@ export class HttpDownloadEngine {
     if (this.activeTasks.has(item.id)) return;
 
     const timeoutMs = Math.max(100, opts.requestTimeoutMs ?? REQUEST_TIMEOUT_MS);
+    let resolveCompletion!: () => void;
+    const completion = new Promise<void>((resolve) => {
+      resolveCompletion = resolve;
+    });
     const task: ActiveTask = {
       controller: new AbortController(),
       requests: new Set(),
       stoppedByUser: false,
       useElectronNet: this.electronNetPreferredUrls.has(item.source),
+      completion,
     };
     this.activeTasks.set(item.id, task);
 
@@ -387,15 +394,26 @@ export class HttpDownloadEngine {
         return refreshed;
       };
 
-      if (totalBytes === null || item.segments.length === 0) {
+      let forceResetExistingPart = false;
+      if (totalBytes === null || item.segments.length === 0 || opts.verifySourceBeforeResume) {
         opts.onProgress({ status: 'probing', errorMessage: undefined });
         try {
           const probe = await this.probeUrl(currentSource, currentHeaders, timeoutMs);
           if (task.stoppedByUser || task.controller.signal.aborted) return;
 
           targetUrl = probe.finalUrl || currentSource;
-          totalBytes = probe.totalBytes;
-          resumeSupported = probe.resumeSupported;
+          const hadPartialSegments = totalBytes !== null && item.segments.length > 0;
+          const sizeChanged =
+            hadPartialSegments &&
+            probe.totalBytes !== null &&
+            probe.totalBytes !== totalBytes;
+          if (!hadPartialSegments || sizeChanged || !probe.resumeSupported) {
+            totalBytes = probe.totalBytes;
+            resumeSupported = probe.resumeSupported;
+            if (sizeChanged || !probe.resumeSupported) {
+              forceResetExistingPart = true;
+            }
+          }
           if (!resolvedName) resolvedName = probe.fileName;
         } catch (probeErr) {
           if (task.stoppedByUser || task.controller.signal.aborted) return;
@@ -454,8 +472,8 @@ export class HttpDownloadEngine {
       let segments = cloneSegments(item.segments);
       let partExists = fs.existsSync(partPath);
 
-      if (segments.length === 0 || !partExists || !resumeSupported) {
-        if (!resumeSupported && partExists) {
+      if (forceResetExistingPart || segments.length === 0 || !partExists || !resumeSupported) {
+        if ((forceResetExistingPart || !resumeSupported) && partExists) {
           await fs.promises.rm(partPath, { force: true });
           partExists = false;
         }
@@ -713,6 +731,7 @@ export class HttpDownloadEngine {
         await handle.close().catch(() => {});
       }
       this.activeTasks.delete(item.id);
+      resolveCompletion();
     }
   }
 
@@ -725,6 +744,13 @@ export class HttpDownloadEngine {
       req.destroy();
     }
     task.requests.clear();
+  }
+
+  async pauseAndWait(id: string): Promise<void> {
+    const task = this.activeTasks.get(id);
+    if (!task) return;
+    this.pause(id);
+    await task.completion;
   }
 
   cancel(id: string): void {
@@ -1495,7 +1521,7 @@ async function renameWithRetries(srcPath: string, destPath: string): Promise<voi
   }
 }
 
-async function replaceFileWithRetries(partPath: string, finalPath: string): Promise<void> {
+export async function replaceFileWithRetries(partPath: string, finalPath: string): Promise<void> {
   await fs.promises.mkdir(path.dirname(finalPath), { recursive: true });
   try {
     await renameWithRetries(partPath, finalPath);

@@ -17,6 +17,7 @@ import {
   Magnet,
   MoreVertical,
   Pause,
+  Pencil,
   PictureInPicture2,
   Play,
   RotateCw,
@@ -61,6 +62,7 @@ interface DownloadTableProps {
   onShowInFolder: (item: DownloadItem) => void;
   onRequestRemove: (ids: string[], deleteFilesDefault?: boolean) => void;
   onCopySource: (source: string) => void;
+  onOpenEditInfo: (item: DownloadItem) => void;
   onOpenSchedule: (item: DownloadItem) => void;
   onSetPriority: (id: string, priority: DownloadPriority) => void;
   onReorderRows: (fromIndex: number, toIndex: number) => void;
@@ -497,6 +499,7 @@ export function DownloadTable({
   onShowInFolder,
   onRequestRemove,
   onCopySource,
+  onOpenEditInfo,
   onOpenSchedule,
   onSetPriority,
   onReorderRows,
@@ -904,6 +907,20 @@ export function DownloadTable({
 
           {menuItem.status !== 'completed' && (
             <>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  const target = menuItem;
+                  setContextMenu(null);
+                  onOpenEditInfo(target);
+                }}
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+              >
+                <Pencil className="h-4 w-4 text-[var(--accent-text)]" />
+                <span>{t(lang, 'editInfoMenu')}</span>
+              </button>
+
               <button
                 type="button"
                 role="menuitem"

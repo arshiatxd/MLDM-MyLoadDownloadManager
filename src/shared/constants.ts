@@ -128,6 +128,7 @@ export function createDefaultSettings(defaultDownloadDir: string, defaultCacheDi
     maxConcurrentDownloads: 3,
     httpConnections: 16,
     maxRetries: 3,
+    autoRefreshExpiredLinks: true,
     duplicatePolicy: 'auto-rename',
 
     preventSleepDuringDownload: true,

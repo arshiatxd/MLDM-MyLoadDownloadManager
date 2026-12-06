@@ -664,5 +664,220 @@ describe('HttpDownloadEngine', () => {
     expect(path.basename(secondPath)).toBe('same-name (1).bin');
     expect(sha256(await fs.promises.readFile(secondPath))).toBe(payloadHash);
   });
+
+  it('refreshes timed-out and expired HTTP sources automatically to begin or resume downloads cleanly', async () => {
+    const throttle = new TokenBucket(null);
+    const logger = new LogManager(null);
+    const engine = new HttpDownloadEngine(throttle, logger);
+
+    let activeStallSockets: import('node:http').ServerResponse[] = [];
+    let allowHangRespond = false;
+
+    const refreshServer = http.createServer((req, res) => {
+      const reqUrl = req.url || '/';
+      if (reqUrl === '/hang') {
+        activeStallSockets.push(res);
+        if (!allowHangRespond) {
+          return;
+        }
+      }
+      if (reqUrl === '/expired-403') {
+        res.writeHead(403);
+        res.end('Expired');
+        return;
+      }
+      if (reqUrl === '/stall-midway') {
+        res.writeHead(200, {
+          'Content-Length': String(payload.length),
+          'Accept-Ranges': 'bytes',
+        });
+        res.write(payload.subarray(0, 32 * 1024));
+        activeStallSockets.push(res);
+        return;
+      }
+      if (reqUrl === '/fresh-artifact') {
+        res.setHeader('Accept-Ranges', 'bytes');
+        res.setHeader('Content-Type', 'application/octet-stream');
+        const rangeHeader = req.headers.range;
+        let start = 0;
+        let end = payload.length - 1;
+        let status = 200;
+        if (rangeHeader) {
+          const match = rangeHeader.match(/bytes=(\d+)-(\d*)/);
+          if (match) {
+            start = Number(match[1]);
+            end = match[2] ? Math.min(payload.length - 1, Number(match[2])) : payload.length - 1;
+            status = 206;
+            res.setHeader('Content-Range', `bytes ${start}-${end}/${payload.length}`);
+          }
+        }
+        const slice = payload.subarray(start, end + 1);
+        res.setHeader('Content-Length', String(slice.length));
+        res.writeHead(status);
+        res.end(req.method === 'HEAD' ? undefined : slice);
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+
+    await new Promise<void>((r) => refreshServer.listen(0, '127.0.0.1', () => r()));
+    const port = (refreshServer.address() as { port: number }).port;
+    const refreshBase = `http://127.0.0.1:${port}`;
+
+    try {
+      const queuedHangItem: DownloadItem = {
+        id: 'dl-hang-refresh',
+        kind: 'http',
+        source: `${refreshBase}/hang`,
+        name: 'fresh.bin',
+        saveDir: tmpDir,
+        filePath: path.join(tmpDir, 'fresh.bin'),
+        category: 'other',
+        status: 'queued',
+        totalBytes: null,
+        downloadedBytes: 0,
+        uploadedBytes: 0,
+        downloadSpeed: 0,
+        uploadSpeed: 0,
+        etaSeconds: null,
+        resumeSupported: false,
+        segments: [],
+        addedAt: Date.now(),
+        retryCount: 0,
+      };
+
+      let refreshCalls = 0;
+      const refreshedPath = await new Promise<string>((resolve, reject) => {
+        void engine.start(queuedHangItem, {
+          connections: 2,
+          maxRetries: 0,
+          requestTimeoutMs: 220,
+          duplicatePolicy: 'overwrite',
+          onRefreshSource: async () => {
+            refreshCalls += 1;
+            return {
+              url: `${refreshBase}/fresh-artifact`,
+              probe: await engine.probeUrl(`${refreshBase}/fresh-artifact`, undefined, 2000),
+            };
+          },
+          onProgress: (p) => Object.assign(queuedHangItem, p),
+          onComplete: (p) => resolve(p),
+          onError: (m) => reject(new Error(m)),
+        });
+      });
+
+      expect(refreshCalls).toBe(1);
+      expect(queuedHangItem.source).toBe(`${refreshBase}/fresh-artifact`);
+      expect(sha256(await fs.promises.readFile(refreshedPath))).toBe(payloadHash);
+
+      const resumedExpiredItem: DownloadItem = {
+        id: 'dl-paused-expired-resume',
+        kind: 'http',
+        source: `${refreshBase}/fresh-artifact`,
+        name: 'resumed-expired.bin',
+        saveDir: tmpDir,
+        filePath: path.join(tmpDir, 'resumed-expired.bin'),
+        category: 'other',
+        status: 'paused',
+        totalBytes: payload.length,
+        downloadedBytes: 128 * 1024,
+        uploadedBytes: 0,
+        downloadSpeed: 0,
+        uploadSpeed: 0,
+        etaSeconds: null,
+        resumeSupported: true,
+        segments: [
+          { index: 0, start: 0, end: 327679, downloaded: 128 * 1024, speed: 0, status: 'pending' },
+          { index: 1, start: 327680, end: payload.length - 1, downloaded: 0, speed: 0, status: 'pending' },
+        ],
+        addedAt: Date.now(),
+        retryCount: 0,
+      };
+
+      const partialBuf = Buffer.alloc(payload.length);
+      payload.subarray(0, 128 * 1024).copy(partialBuf, 0);
+      await fs.promises.writeFile(`${resumedExpiredItem.filePath}.myload.part`, partialBuf);
+      resumedExpiredItem.source = `${refreshBase}/expired-403`;
+
+      let resumeRefreshes = 0;
+      const resumedFinalPath = await new Promise<string>((resolve, reject) => {
+        void engine.start(resumedExpiredItem, {
+          connections: 2,
+          maxRetries: 0,
+          requestTimeoutMs: 250,
+          duplicatePolicy: 'overwrite',
+          onRefreshSource: async () => {
+            resumeRefreshes += 1;
+            return {
+              url: `${refreshBase}/fresh-artifact`,
+              probe: await engine.probeUrl(`${refreshBase}/fresh-artifact`, undefined, 2000),
+            };
+          },
+          onProgress: (p) => Object.assign(resumedExpiredItem, p),
+          onComplete: (p) => resolve(p),
+          onError: (m) => reject(new Error(m)),
+        });
+      });
+
+      expect(resumeRefreshes).toBe(1);
+      expect(sha256(await fs.promises.readFile(resumedFinalPath))).toBe(payloadHash);
+
+      const midStallItem: DownloadItem = {
+        id: 'dl-mid-stall',
+        kind: 'http',
+        source: `${refreshBase}/stall-midway`,
+        name: 'mid-stall.bin',
+        saveDir: tmpDir,
+        filePath: path.join(tmpDir, 'mid-stall.bin'),
+        category: 'other',
+        status: 'queued',
+        totalBytes: payload.length,
+        downloadedBytes: 0,
+        uploadedBytes: 0,
+        downloadSpeed: 0,
+        uploadSpeed: 0,
+        etaSeconds: null,
+        resumeSupported: true,
+        segments: [
+          { index: 0, start: 0, end: payload.length - 1, downloaded: 0, speed: 0, status: 'pending' },
+        ],
+        addedAt: Date.now(),
+        retryCount: 0,
+      };
+
+      let midStallRefreshes = 0;
+      const midStallFinalPath = await new Promise<string>((resolve, reject) => {
+        void engine.start(midStallItem, {
+          connections: 1,
+          maxRetries: 0,
+          requestTimeoutMs: 250,
+          duplicatePolicy: 'overwrite',
+          onRefreshSource: async () => {
+            midStallRefreshes += 1;
+            return {
+              url: `${refreshBase}/fresh-artifact`,
+              probe: await engine.probeUrl(`${refreshBase}/fresh-artifact`, undefined, 2000),
+            };
+          },
+          onProgress: (p) => Object.assign(midStallItem, p),
+          onComplete: (p) => resolve(p),
+          onError: (m) => reject(new Error(m)),
+        });
+      });
+
+      expect(midStallRefreshes).toBe(1);
+      expect(sha256(await fs.promises.readFile(midStallFinalPath))).toBe(payloadHash);
+    } finally {
+      for (const s of activeStallSockets) {
+        try {
+          s.destroy();
+        } catch {
+        }
+      }
+      activeStallSockets = [];
+      await new Promise<void>((r) => refreshServer.close(() => r()));
+    }
+  });
 });
 

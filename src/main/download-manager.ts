@@ -42,9 +42,11 @@ import { BrowserBridgeServer } from './bridge';
 import { validateSaveDirectory } from './fs-validation';
 import {
   HttpDownloadEngine,
+  REQUEST_TIMEOUT_MS,
   normalizeComparablePath,
   type ElectronNetAdapter,
 } from './http-engine';
+import { refreshExpiredDownloadLink } from './link-refresher';
 import { LogManager } from './logger';
 import { scanMultiParts } from './multipart-scanner';
 import { writeActiveBridgePort } from './native-host';
@@ -166,7 +168,7 @@ export class DownloadManager {
     this.torrentsCacheDir = path.join(this.stateDir, 'torrents');
     this.callbacks = opts.callbacks ?? {};
     this.enableBridge = opts.enableBridge !== false;
-    this.appVersion = opts.appVersion ?? '1.1.2';
+    this.appVersion = opts.appVersion ?? '1.1.21';
     this.store = new StateStore(opts.stateFilePath, opts.defaultDownloadDir, this.defaultCacheDir);
     this.logger = new LogManager(opts.logFilePath, (entry) => {
       this.callbacks.onLogAppended?.(entry);
@@ -477,10 +479,26 @@ export class DownloadManager {
     }
     this.recordRecentDir(saveDir);
 
+    const rawRef = req.referrerUrl || req.requestHeaders?.Referer || req.requestHeaders?.referer;
+    let referrerUrl: string | undefined;
+    if (typeof rawRef === 'string' && rawRef.trim()) {
+      try {
+        const refParsed = new URL(rawRef.trim());
+        if (refParsed.protocol === 'http:' || refParsed.protocol === 'https:') {
+          refParsed.username = '';
+          refParsed.password = '';
+          referrerUrl = refParsed.toString();
+        }
+      } catch {
+      }
+    }
+
     const item: DownloadItem = {
       id: crypto.randomUUID(),
       kind,
       source,
+      originalSource: kind === 'http' ? source : undefined,
+      referrerUrl: kind === 'http' ? referrerUrl : undefined,
       name: baseName,
       saveDir,
       filePath: path.join(saveDir, baseName),
@@ -1019,6 +1037,48 @@ export class DownloadManager {
     return { removedFiles, freedBytes };
   }
 
+  private async refreshHttpSource(
+    item: DownloadItem,
+    _reason: string
+  ): Promise<{ url: string; probe: ProbeResult } | null> {
+    const target = this.findItem(item.id) ?? item;
+    const effectiveHeaders =
+      target.referrerUrl && !target.requestHeaders?.Referer && !target.requestHeaders?.referer
+        ? { ...target.requestHeaders, Referer: target.referrerUrl }
+        : target.requestHeaders;
+
+    const refreshed = await refreshExpiredDownloadLink({
+      item: target,
+      requestHeaders: effectiveHeaders,
+      fetchPage: async (url, headers) => {
+        const res = await this.httpEngine.fetchBuffer(
+          url,
+          headers,
+          2 * 1024 * 1024,
+          REQUEST_TIMEOUT_MS
+        );
+        const ctHeader = res.headers['content-type'];
+        const contentType = Array.isArray(ctHeader) ? ctHeader[0] : ctHeader || '';
+        return {
+          text: res.buffer.toString('utf-8'),
+          finalUrl: res.finalUrl,
+          contentType,
+        };
+      },
+      probeUrl: (url, headers) => this.httpEngine.probeUrl(url, headers, REQUEST_TIMEOUT_MS),
+      logger: this.logger,
+    });
+
+    if (!refreshed) return null;
+
+    target.source = refreshed.url;
+    this.scheduleSave();
+    return {
+      url: refreshed.url,
+      probe: refreshed.probe,
+    };
+  }
+
   getLogs(): LogEntry[] {
     return this.logger.getEntries();
   }
@@ -1139,50 +1199,64 @@ export class DownloadManager {
           reservedPaths.add(normalizeComparablePath(other.filePath));
         }
       }
+      const effectiveHeaders =
+        item.referrerUrl && !item.requestHeaders?.Referer && !item.requestHeaders?.referer
+          ? { ...item.requestHeaders, Referer: item.referrerUrl }
+          : item.requestHeaders;
       const itemBucket = this.getOrCreateEqualBucket(item.id);
       item.status = 'probing';
-      void this.httpEngine.start(item, {
-        connections: effectiveConnections,
-        maxRetries: this.settings.maxRetries,
-        duplicatePolicy: this.settings.duplicatePolicy,
-        duplicateOverride,
-        cacheDir: effectiveCacheDir,
-        reservedPaths,
-        throttleOverride: itemBucket,
-        onProgress: (patch) => {
-          Object.assign(item, patch);
-          this.scheduleEmit();
-          this.scheduleSave();
-          this.syncPreventSleep();
+      void this.httpEngine.start(
+        {
+          ...item,
+          requestHeaders: effectiveHeaders,
         },
-        onComplete: (finalPath, totalBytes) => {
-          this.releaseEqualBucket(item.id);
-          item.filePath = finalPath;
-          item.partPath = undefined;
-          item.name = path.basename(finalPath);
-          item.category = classifyFileName(item.name, 'http');
-          item.totalBytes = totalBytes;
-          item.downloadedBytes = totalBytes;
-          item.downloadSpeed = 0;
-          item.etaSeconds = 0;
-          item.status = 'completed';
-          item.completedAt = Date.now();
-          item.requestHeaders = undefined;
-          this.onItemFinished(item);
-        },
-        onError: (message) => {
-          this.releaseEqualBucket(item.id);
-          item.status = 'error';
-          item.downloadSpeed = 0;
-          item.etaSeconds = null;
-          item.errorMessage = message;
-          this.handleCriticalStorageError(item, message);
-          this.emitAndSaveImmediate();
-          this.scheduleQueue();
-          this.applyThrottleSettings();
-          this.broadcastStats();
-        },
-      });
+        {
+          connections: effectiveConnections,
+          maxRetries: this.settings.maxRetries,
+          requestTimeoutMs: REQUEST_TIMEOUT_MS,
+          duplicatePolicy: this.settings.duplicatePolicy,
+          duplicateOverride,
+          cacheDir: effectiveCacheDir,
+          reservedPaths,
+          throttleOverride: itemBucket,
+          onRefreshSource: this.settings.autoRefreshExpiredLinks
+            ? (curr, reason) => this.refreshHttpSource(curr, reason)
+            : undefined,
+          onProgress: (patch) => {
+            Object.assign(item, patch);
+            this.scheduleEmit();
+            this.scheduleSave();
+            this.syncPreventSleep();
+          },
+          onComplete: (finalPath, totalBytes) => {
+            this.releaseEqualBucket(item.id);
+            item.filePath = finalPath;
+            item.partPath = undefined;
+            item.name = path.basename(finalPath);
+            item.category = classifyFileName(item.name, 'http');
+            item.totalBytes = totalBytes;
+            item.downloadedBytes = totalBytes;
+            item.downloadSpeed = 0;
+            item.etaSeconds = 0;
+            item.status = 'completed';
+            item.completedAt = Date.now();
+            item.requestHeaders = undefined;
+            this.onItemFinished(item);
+          },
+          onError: (message) => {
+            this.releaseEqualBucket(item.id);
+            item.status = 'error';
+            item.downloadSpeed = 0;
+            item.etaSeconds = null;
+            item.errorMessage = message;
+            this.handleCriticalStorageError(item, message);
+            this.emitAndSaveImmediate();
+            this.scheduleQueue();
+            this.applyThrottleSettings();
+            this.broadcastStats();
+          },
+        }
+      );
       return;
     }
 
@@ -1782,6 +1856,7 @@ export class DownloadManager {
                 ),
                 fileName: p.fileName,
                 requestHeaders: headersOpt,
+                referrerUrl: payload.referrer,
               }))
             );
             if (this.settings.useCompactDownloadPopup && created[0]) {
@@ -1806,6 +1881,7 @@ export class DownloadManager {
           ),
           fileName: payload.fileName,
           requestHeaders: headersOpt,
+          referrerUrl: payload.referrer,
         });
         if (this.settings.useCompactDownloadPopup) {
           this.callbacks.onOpenCompactPopup?.({

@@ -138,6 +138,10 @@ export class StateStore {
           typeof rawConnections === 'number' && Number.isFinite(rawConnections)
             ? Math.min(32, Math.max(1, Math.round(rawConnections)))
             : defaults.httpConnections,
+        autoRefreshExpiredLinks:
+          rawSettings.autoRefreshExpiredLinks !== undefined
+            ? Boolean(rawSettings.autoRefreshExpiredLinks)
+            : defaults.autoRefreshExpiredLinks,
         torrentAnonymousMode: Boolean(rawSettings.torrentAnonymousMode),
         torrentSequentialDownload: Boolean(rawSettings.torrentSequentialDownload),
 

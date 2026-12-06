@@ -311,6 +311,21 @@ export function SpeedSettingsTab({ settings, onUpdate }: SpeedSettingsTabProps) 
               className="ml-input h-8 !w-24 bg-[var(--bg-surface)]"
             />
           </div>
+
+          <div className="border-t border-[var(--border-subtle)] pt-3">
+            <label className="flex cursor-pointer items-center gap-2 font-medium text-[var(--text-primary)]">
+              <input
+                type="checkbox"
+                checked={settings.autoRefreshExpiredLinks}
+                onChange={(e) => onUpdate({ autoRefreshExpiredLinks: e.target.checked })}
+                className="h-4 w-4 accent-[var(--accent)]"
+              />
+              <span>Auto-refresh expired download link after 10s timeout</span>
+            </label>
+            <p className="mt-1 pl-6 text-[12px] text-[var(--text-secondary)]">
+              Re-fetches updated links from the source page and resumes or restarts stopped and queued files after timeouts.
+            </p>
+          </div>
         </div>
       </section>
     </div>

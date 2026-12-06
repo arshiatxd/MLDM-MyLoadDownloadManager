@@ -138,6 +138,8 @@ export interface DownloadItem {
   id: string;
   kind: DownloadKind;
   source: string;
+  originalSource?: string;
+  referrerUrl?: string;
   name: string;
   saveDir: string;
   filePath: string;
@@ -246,6 +248,7 @@ export interface AppSettings {
   maxConcurrentDownloads: number;
   httpConnections: number;
   maxRetries: number;
+  autoRefreshExpiredLinks: boolean;
   duplicatePolicy: DuplicatePolicy;
 
   preventSleepDuringDownload: boolean;
@@ -306,6 +309,7 @@ export interface AddDownloadRequest {
   selectedFileIndices?: number[];
   duplicateOverride?: 'auto-rename' | 'overwrite';
   requestHeaders?: Record<string, string>;
+  referrerUrl?: string;
   schedule?: DownloadSchedule;
   priority?: DownloadPriority;
   anonymousMode?: boolean;

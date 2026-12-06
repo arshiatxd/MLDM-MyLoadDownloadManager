@@ -30,10 +30,12 @@ describe('StateStore and PowerManager', () => {
     expect(settings.torrentSequentialDownload).toBe(false);
     expect(settings.hideUpdatePrompt).toBe(false);
     expect(settings.useDownloadCacheDir).toBe(true);
+    expect(settings.autoRefreshExpiredLinks).toBe(true);
     settings.autoPowerAction = 'shutdown';
     settings.theme = 'light';
     settings.hideUpdatePrompt = true;
     settings.torrentSequentialDownload = true;
+    settings.autoRefreshExpiredLinks = false;
     settings.useDownloadCacheDir = false;
     settings.downloadCacheDir = path.join(tmpDir, 'custom-cache');
     settings.filterTabOrder = ['torrents', 'all', 'images', 'docs', 'archives', 'videos', 'active', 'completed', 'other'];
@@ -42,6 +44,9 @@ describe('StateStore and PowerManager', () => {
       id: 'item-1',
       kind: 'http',
       source: 'https://example.com/a.zip',
+      originalSource: 'https://example.com/permalink/a.zip',
+      referrerUrl: 'https://example.com/downloads',
+      requestHeaders: { Cookie: 'secret=1', Referer: 'https://example.com/downloads' },
       name: 'a.zip',
       saveDir: 'C:/Downloads',
       filePath: 'C:/Downloads/a.zip',
@@ -67,9 +72,13 @@ describe('StateStore and PowerManager', () => {
     expect(loaded.settings.theme).toBe('light');
     expect(loaded.settings.hideUpdatePrompt).toBe(true);
     expect(loaded.settings.torrentSequentialDownload).toBe(true);
+    expect(loaded.settings.autoRefreshExpiredLinks).toBe(false);
     expect(loaded.settings.useDownloadCacheDir).toBe(false);
     expect(loaded.settings.downloadCacheDir).toBe(path.join(tmpDir, 'custom-cache'));
     expect(loaded.settings.filterTabOrder[0]).toBe('torrents');
+    expect(loaded.downloads[0].originalSource).toBe('https://example.com/permalink/a.zip');
+    expect(loaded.downloads[0].referrerUrl).toBe('https://example.com/downloads');
+    expect(loaded.downloads[0].requestHeaders).toBeUndefined();
     expect(loaded.downloads[0].status).toBe('queued');
     expect(loaded.downloads[0].downloadSpeed).toBe(0);
     expect(loaded.downloads[0].segments[0].status).toBe('pending');

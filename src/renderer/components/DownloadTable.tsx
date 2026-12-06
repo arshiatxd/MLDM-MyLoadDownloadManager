@@ -86,33 +86,34 @@ function CategoryGlyph({ category, kind }: { category: FileCategory; kind: Downl
   }
 }
 
-function getStatusBadge(item: DownloadItem): { label: string; colorVar: string } {
+function getStatusBadge(item: DownloadItem, lang: AppLanguage): { label: string; colorVar: string } {
   const pct = Math.round(getItemProgress(item) * 100);
   switch (item.status) {
     case 'downloading':
       return {
-        label: item.totalBytes ? `Downloading ${pct}%` : 'Downloading...',
+        label: item.totalBytes ? t(lang, 'statusDownloadingPct', { pct }) : t(lang, 'statusDownloading'),
         colorVar: 'var(--accent)',
       };
     case 'probing':
-      return { label: 'Connecting...', colorVar: 'var(--accent)' };
+      return { label: t(lang, 'statusConnecting'), colorVar: 'var(--accent)' };
     case 'queued':
-      return { label: 'Queued', colorVar: 'var(--warning)' };
+      return { label: t(lang, 'statusQueued'), colorVar: 'var(--warning)' };
     case 'seeding':
-      return { label: 'Seeding', colorVar: 'var(--success)' };
+      return { label: t(lang, 'statusSeeding'), colorVar: 'var(--success)' };
     case 'paused':
       if (item.schedule?.startAt && item.schedule.startAt > Date.now()) {
-        return { label: 'Scheduled', colorVar: 'var(--accent)' };
+        return { label: t(lang, 'statusScheduled'), colorVar: 'var(--accent)' };
       }
-      return { label: pct > 0 ? `Paused ${pct}%` : 'Paused', colorVar: 'var(--warning)' };
+      return { label: pct > 0 ? t(lang, 'statusPausedPct', { pct }) : t(lang, 'statusPaused'), colorVar: 'var(--warning)' };
     case 'completed':
-      return { label: 'Completed', colorVar: 'var(--success)' };
+      return { label: t(lang, 'statusCompleted'), colorVar: 'var(--success)' };
     case 'error':
-      return { label: 'Error', colorVar: 'var(--danger)' };
+      return { label: t(lang, 'statusError'), colorVar: 'var(--danger)' };
   }
 }
 
 interface DownloadRowProps {
+  lang: AppLanguage;
   item: DownloadItem;
   index: number;
   totalCount: number;
@@ -140,6 +141,7 @@ interface DownloadRowProps {
 }
 
 const DownloadRow = memo(function DownloadRow({
+  lang,
   item,
   index,
   totalCount,
@@ -168,7 +170,7 @@ const DownloadRow = memo(function DownloadRow({
   const checkboxShiftRef = useRef(false);
   const progress = getItemProgress(item);
   const pct = Math.round(progress * 100);
-  const badge = getStatusBadge(item);
+  const badge = getStatusBadge(item, lang);
   const isRunning =
     item.status === 'downloading' ||
     item.status === 'probing' ||
@@ -275,8 +277,8 @@ const DownloadRow = memo(function DownloadRow({
                     e.stopPropagation();
                     onSetPriority(item.id, cycleDownloadPriority(currentPriority));
                   }}
-                  title={`Priority: ${currentPriority} (click to cycle)`}
-                  aria-label={`Priority for ${item.name}: ${currentPriority}`}
+                  title={`${t(lang, 'priorityLabel')}: ${currentPriority === 'high' ? t(lang, 'priorityHigh') : currentPriority === 'low' ? t(lang, 'priorityLow') : t(lang, 'priorityNormal')}`}
+                  aria-label={`${t(lang, 'priorityLabel')} ${item.name}: ${currentPriority}`}
                   className={`shrink-0 cursor-pointer rounded px-1.5 py-0.5 text-[10px] uppercase tracking-wide transition-opacity ${
                     currentPriority === 'high'
                       ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent-text)]'
@@ -285,7 +287,7 @@ const DownloadRow = memo(function DownloadRow({
                         : 'bg-[var(--bg-elevated)] font-medium text-[var(--text-secondary)] opacity-0 group-hover:opacity-100 focus:opacity-100'
                   }`}
                 >
-                  {currentPriority === 'high' ? 'High' : currentPriority === 'low' ? 'Low' : 'Normal'}
+                  {currentPriority === 'high' ? t(lang, 'priorityHigh') : currentPriority === 'low' ? t(lang, 'priorityLow') : t(lang, 'priorityNormal')}
                 </button>
               )}
             </div>
@@ -385,7 +387,7 @@ const DownloadRow = memo(function DownloadRow({
                 type="button"
                 disabled={index === 0}
                 onClick={() => onMoveRow(item.id, -1)}
-                title="Move up in queue"
+                title={t(lang, 'moveUp')}
                 aria-label={`Move ${item.name} up`}
                 className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-30 cursor-pointer"
               >
@@ -395,7 +397,7 @@ const DownloadRow = memo(function DownloadRow({
                 type="button"
                 disabled={index === totalCount - 1}
                 onClick={() => onMoveRow(item.id, 1)}
-                title="Move down in queue"
+                title={t(lang, 'moveDown')}
                 aria-label={`Move ${item.name} down`}
                 className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-30 cursor-pointer"
               >
@@ -418,7 +420,7 @@ const DownloadRow = memo(function DownloadRow({
               <button
                 type="button"
                 onClick={() => onPause(item.id)}
-                title="Pause download"
+                title={t(lang, 'pause')}
                 aria-label={`Pause ${item.name}`}
                 className="rounded p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
               >
@@ -428,7 +430,7 @@ const DownloadRow = memo(function DownloadRow({
               <button
                 type="button"
                 onClick={() => onResume(item.id)}
-                title="Resume download"
+                title={t(lang, 'resume')}
                 aria-label={`Resume ${item.name}`}
                 className="rounded p-1.5 text-[var(--accent-text)] hover:bg-[var(--bg-hover)]"
               >
@@ -439,7 +441,7 @@ const DownloadRow = memo(function DownloadRow({
             <button
               type="button"
               onClick={() => onOpenFile(item)}
-              title="Open file"
+              title={t(lang, 'openFile')}
               aria-label={`Open ${item.name}`}
               className="rounded p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             >
@@ -450,7 +452,7 @@ const DownloadRow = memo(function DownloadRow({
           <button
             type="button"
             onClick={() => onShowInFolder(item)}
-            title="Show in folder"
+            title={t(lang, 'openFolder')}
             aria-label={`Show ${item.name} in folder`}
             className="rounded p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
           >
@@ -665,6 +667,7 @@ export function DownloadTable({
             {items.map((item, idx) => (
               <DownloadRow
                 key={item.id}
+                lang={lang}
                 item={item}
                 index={idx}
                 totalCount={items.length}
@@ -838,7 +841,7 @@ export function DownloadTable({
                 className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
               >
                 <Pause className="h-4 w-4 text-[var(--text-secondary)]" />
-                <span>Pause download</span>
+                <span>{t(lang, 'pause')}</span>
               </button>
             ) : (
               <button
@@ -852,7 +855,7 @@ export function DownloadTable({
                 className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
               >
                 <Play className="h-4 w-4 text-[var(--accent-text)]" />
-                <span>Resume download</span>
+                <span>{t(lang, 'resume')}</span>
               </button>
             )
           ) : (
@@ -867,7 +870,7 @@ export function DownloadTable({
               className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
             >
               <ExternalLink className="h-4 w-4 text-[var(--text-secondary)]" />
-              <span>Open file</span>
+              <span>{t(lang, 'openFile')}</span>
             </button>
           )}
 
@@ -882,7 +885,7 @@ export function DownloadTable({
             className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
           >
             <FolderOpen className="h-4 w-4 text-[var(--text-secondary)]" />
-            <span>Show in folder</span>
+            <span>{t(lang, 'openFolder')}</span>
           </button>
 
           <button
@@ -896,7 +899,7 @@ export function DownloadTable({
             className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
           >
             <Copy className="h-4 w-4 text-[var(--text-secondary)]" />
-            <span>Copy source link</span>
+            <span>{t(lang, 'copySourceLink')}</span>
           </button>
 
           {menuItem.status !== 'completed' && (
@@ -914,13 +917,13 @@ export function DownloadTable({
                 <Clock className="h-4 w-4 text-[var(--accent-text)]" />
                 <span>
                   {menuItem.schedule?.startAt || menuItem.schedule?.stopAt
-                    ? 'Edit schedule...'
-                    : 'Schedule download...'}
+                    ? t(lang, 'scheduleDownloadTitle')
+                    : t(lang, 'scheduleMenu')}
                 </span>
               </button>
 
               <div className="flex items-center justify-between gap-1.5 rounded-xl px-3 py-1.5 text-[12px] text-[var(--text-secondary)]">
-                <span>Priority</span>
+                <span>{t(lang, 'priorityLabel')}</span>
                 <div className="flex items-center gap-1">
                   {(['high', 'normal', 'low'] as const).map((lvl) => {
                     const active = (menuItem.priority ?? 'normal') === lvl;
@@ -963,7 +966,7 @@ export function DownloadTable({
                 className="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-1 text-[11.5px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Move up</span>
+                <span>{t(lang, 'moveUp')}</span>
               </button>
               <button
                 type="button"
@@ -977,7 +980,7 @@ export function DownloadTable({
                 className="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-1 text-[11.5px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Move down</span>
+                <span>{t(lang, 'moveDown')}</span>
               </button>
             </div>
           )}
@@ -998,9 +1001,9 @@ export function DownloadTable({
             <span>
               {isBulkRemove
                 ? allSelected
-                  ? `Remove all (${menuRemoveIds.length})`
-                  : `Remove selected (${menuRemoveIds.length})`
-                : 'Remove from list'}
+                  ? t(lang, 'removeAllCount', { count: menuRemoveIds.length })
+                  : t(lang, 'remove')
+                : t(lang, 'remove')}
             </span>
           </button>
 

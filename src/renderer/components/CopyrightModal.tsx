@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, ExternalLink, Mail, X } from 'lucide-react';
+import { t } from '../../shared/i18n';
+import type { AppLanguage } from '../../shared/types';
 import { MyLoadLogo } from './MyLoadLogo';
 
 interface CopyrightModalProps {
+  lang: AppLanguage;
   open: boolean;
   appVersion: string;
   onClose: () => void;
@@ -13,6 +16,7 @@ const GITHUB_PROFILE = 'https://github.com/arshiatxd';
 const GITHUB_REPO = 'https://github.com/arshiatxd/MLDM-MyLoadDownloadManager';
 
 export function CopyrightModal({
+  lang,
   open,
   appVersion,
   onClose,
@@ -66,7 +70,7 @@ export function CopyrightModal({
 
         <div className="mb-4 space-y-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-3 text-[12.5px]">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[var(--text-secondary)]">Developer Contact:</span>
+            <span className="text-[var(--text-secondary)]">{t(lang, 'developerContact')}</span>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -97,7 +101,7 @@ export function CopyrightModal({
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[var(--text-secondary)]">GitHub Profile:</span>
+            <span className="text-[var(--text-secondary)]">{t(lang, 'githubProfile')}</span>
             <button
               type="button"
               onClick={() => void window.myload.openExternalLink('profile')}
@@ -109,7 +113,7 @@ export function CopyrightModal({
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[var(--text-secondary)]">GitHub Repository:</span>
+            <span className="text-[var(--text-secondary)]">{t(lang, 'githubRepository')}</span>
             <button
               type="button"
               onClick={() => void window.myload.openExternalLink('repo')}
@@ -122,22 +126,19 @@ export function CopyrightModal({
         </div>
 
         <div className="mb-4 max-h-24 overflow-y-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/50 p-3 text-[11.5px] leading-relaxed text-[var(--text-secondary)]">
-          This software is published as open-source software under the MIT License.
-          You may use, modify, and redistribute it in accordance with the repository LICENSE,
-          provided this copyright and attribution notice is preserved in all copies or
-          substantial portions of the software.
+          {t(lang, 'mitNotice')}
         </div>
 
         <div className="flex items-center justify-between gap-3 pt-1">
           <span className="text-[11.5px] text-[var(--text-secondary)]">
-            Copyright © 2026 arshiatxd. All rights reserved.
+            {t(lang, 'copyrightFooter')}
           </span>
           <button
             type="button"
             onClick={onClose}
             className="h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
           >
-            Close
+            {t(lang, 'close')}
           </button>
         </div>
       </div>

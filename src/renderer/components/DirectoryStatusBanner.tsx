@@ -1,8 +1,10 @@
 import { AlertCircle, AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
 import { formatBytes } from '../../shared/constants';
-import type { DirectoryValidationResult } from '../../shared/types';
+import { t } from '../../shared/i18n';
+import type { AppLanguage, DirectoryValidationResult } from '../../shared/types';
 
 interface DirectoryStatusBannerProps {
+  lang?: AppLanguage;
   validation: DirectoryValidationResult | null;
   checking?: boolean;
   compact?: boolean;
@@ -10,6 +12,7 @@ interface DirectoryStatusBannerProps {
 }
 
 export function DirectoryStatusBanner({
+  lang = 'en',
   validation,
   checking = false,
   compact = false,
@@ -19,7 +22,7 @@ export function DirectoryStatusBanner({
     return (
       <div className="mt-1.5 flex items-center gap-1.5 text-[11.5px] text-[var(--text-muted)]">
         <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-text)]" aria-hidden="true" />
-        <span>Checking folder permissions &amp; storage space...</span>
+        <span>{t(lang, 'checkingFolderPerms')}</span>
       </div>
     );
   }
@@ -36,7 +39,7 @@ export function DirectoryStatusBanner({
       >
         <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span className="leading-snug font-medium">
-          {validation.error || 'Selected folder is not valid or writable.'}
+          {validation.error || t(lang, 'folderInvalidError')}
         </span>
       </div>
     );
@@ -63,7 +66,7 @@ export function DirectoryStatusBanner({
       <div className="mt-1.5 flex items-center gap-1.5 text-[11.5px] text-[var(--text-muted)]">
         <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--success)]" aria-hidden="true" />
         <span>
-          Folder writable · Free space:{' '}
+          {t(lang, 'folderWritableFree')}{' '}
           <strong className="text-[var(--text-secondary)]">
             {formatBytes(validation.diskSpace.freeBytes)}
           </strong>

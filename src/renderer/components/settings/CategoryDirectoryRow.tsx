@@ -10,7 +10,8 @@ import {
   X,
 } from 'lucide-react';
 import { FILE_CATEGORY_META } from '../../../shared/constants';
-import type { DirectoryValidationResult, FileCategory } from '../../../shared/types';
+import type { AppLanguage, DirectoryValidationResult, FileCategory } from '../../../shared/types';
+import { t, tFileCategory } from '../../../shared/i18n';
 
 function CategoryIcon({ category }: { category: FileCategory }) {
   const cls = 'h-4 w-4 shrink-0 text-[var(--accent-text)]';
@@ -31,6 +32,7 @@ function CategoryIcon({ category }: { category: FileCategory }) {
 }
 
 interface CategoryDirectoryRowProps {
+  lang: AppLanguage;
   category: FileCategory;
   value: string;
   defaultDownloadDir: string;
@@ -38,6 +40,7 @@ interface CategoryDirectoryRowProps {
 }
 
 export function CategoryDirectoryRow({
+  lang,
   category,
   value,
   defaultDownloadDir,
@@ -80,7 +83,7 @@ export function CategoryDirectoryRow({
         <div className="flex min-w-0 items-center gap-2">
           <CategoryIcon category={category} />
           <span className="text-[12.5px] font-semibold text-[var(--text-primary)]">
-            {meta.label}
+            {tFileCategory(lang, category)}
           </span>
           <span className="truncate text-[11.5px] text-[var(--text-muted)]">
             ({meta.extensionsHint})
@@ -92,16 +95,16 @@ export function CategoryDirectoryRow({
             type="text"
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder={`Default (${defaultDownloadDir})`}
-            aria-label={`${meta.label} download folder`}
+            placeholder={t(lang, 'defaultFolderPlaceholder', { dir: defaultDownloadDir })}
+            aria-label={`${tFileCategory(lang, category)}`}
             className="ml-input h-8 flex-1 text-[12px]"
           />
           {value.trim().length > 0 && (
             <button
               type="button"
               onClick={() => onChange('')}
-              title="Reset to default folder"
-              aria-label={`Reset ${meta.label} folder`}
+              title={t(lang, 'reset')}
+              aria-label={t(lang, 'reset')}
               className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
@@ -113,7 +116,7 @@ export function CategoryDirectoryRow({
             className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
           >
             <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Browse</span>
+            <span>{t(lang, 'browse')}</span>
           </button>
         </div>
       </div>

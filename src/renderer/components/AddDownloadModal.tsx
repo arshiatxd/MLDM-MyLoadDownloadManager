@@ -10,7 +10,6 @@ import {
 } from 'lucide-react';
 import { classifyFileName } from '../../shared/categories';
 import {
-  FILE_CATEGORY_META,
   deriveNameFromSource,
   extractMultipleSources,
   formatBytes,
@@ -21,7 +20,7 @@ import {
   isTorrentFilePath,
   resolveSaveDirForCategory,
 } from '../../shared/constants';
-import { t } from '../../shared/i18n';
+import { t, tFileCategory } from '../../shared/i18n';
 import type {
   AddDownloadRequest,
   AppSettings,
@@ -602,7 +601,7 @@ export function AddDownloadModal({
                 htmlFor="download-source-input"
                 className="font-medium text-[var(--text-secondary)]"
               >
-                URLs (one per line), magnet link, or .torrent file
+                {t(settings.language, 'sourceUrlOrTorrent')}
               </label>
               {autoFilledFromClipboard && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-text)]">
@@ -670,7 +669,7 @@ export function AddDownloadModal({
                   Detected {extractedSources.length} URLs — will queue as a batch
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[var(--text-secondary)]">Queue mode</span>
+                  <span className="text-[var(--text-secondary)]">{t(settings.language, 'queueModeLabel')}</span>
                   <CustomSelect
                     size="sm"
                     value={batchQueueMode}
@@ -682,6 +681,7 @@ export function AddDownloadModal({
                   />
                 </div>
                 <SimultaneousDownloadsSlider
+                  lang={settings.language}
                   id="batch-max-concurrent"
                   queueMode={batchQueueMode}
                   value={batchMaxConcurrent}
@@ -695,8 +695,8 @@ export function AddDownloadModal({
                 <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
                 <span>
                   {detectedKind === 'torrent'
-                    ? 'Fetching torrent files & folders from peers...'
-                    : 'Checking file metadata...'}
+                    ? t(settings.language, 'discoveringTorrentFiles')
+                    : t(settings.language, 'probingSource')}
                 </span>
               </div>
             )}
@@ -717,7 +717,7 @@ export function AddDownloadModal({
                     onClick={() => setProbeRetryNonce((n) => n + 1)}
                     className="shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
                   >
-                    Retry scan
+                    {t(settings.language, 'retry')}
                   </button>
                 )}
               </div>
@@ -766,7 +766,7 @@ export function AddDownloadModal({
                 </label>
                 {hasCustomCategoryDir && !saveDirTouched && (
                   <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-text)]">
-                    Auto-routed: {FILE_CATEGORY_META[detectedCategory].label}
+                    {tFileCategory(settings.language, detectedCategory)}
                   </span>
                 )}
               </div>
@@ -815,12 +815,12 @@ export function AddDownloadModal({
                 />
                 <span>
                   {settings.folderRoutingMode === 'per-category' && !isBatchMode
-                    ? `Always use this folder for ${FILE_CATEGORY_META[detectedCategory].label}`
+                    ? `${t(settings.language, 'alwaysFolder')} (${tFileCategory(settings.language, detectedCategory)})`
                     : t(settings.language, 'alwaysFolder')}
                 </span>
               </label>
 
-              <DirectoryStatusBanner validation={dirValidation} checking={checkingDir} hideOk />
+              <DirectoryStatusBanner lang={settings.language} validation={dirValidation} checking={checkingDir} hideOk />
             </div>
 
             {!isBatchMode && !(multiPartActive && downloadAllParts) && !isMultiSlideSocial && (
@@ -852,7 +852,7 @@ export function AddDownloadModal({
           {fileExistsOnDisk && settings.duplicatePolicy === 'ask' && (
             <div className="rounded-lg border border-[var(--warning)]/50 bg-[var(--warning-soft)] p-2.5 text-xs">
               <div className="mb-1.5 font-medium text-[var(--warning)]">
-                A file with this name already exists in the destination folder:
+                {t(settings.language, 'duplicateDetected')}
               </div>
               <div className="flex items-center gap-4 text-[var(--text-primary)]">
                 <label className="inline-flex cursor-pointer items-center gap-1.5">
@@ -863,7 +863,7 @@ export function AddDownloadModal({
                     onChange={() => setDuplicateChoice('auto-rename')}
                     className="accent-[var(--accent)]"
                   />
-                  <span>Auto-rename</span>
+                  <span>{t(settings.language, 'dupAutoRename')}</span>
                 </label>
                 <label className="inline-flex cursor-pointer items-center gap-1.5">
                   <input
@@ -873,7 +873,7 @@ export function AddDownloadModal({
                     onChange={() => setDuplicateChoice('overwrite')}
                     className="accent-[var(--accent)]"
                   />
-                  <span>Overwrite existing</span>
+                  <span>{t(settings.language, 'dupOverwrite')}</span>
                 </label>
               </div>
             </div>
@@ -890,10 +890,10 @@ export function AddDownloadModal({
                 />
                 <div className="min-w-0">
                   <div className="font-medium text-[var(--text-primary)]">
-                    Torrent Anonymous Mode
+                    {t(settings.language, 'anonymousDownloadMode')}
                   </div>
                   <div className="text-[11px] text-[var(--text-secondary)]">
-                    Enables PE/MSE encryption, randomizes Peer ID &amp; DHT ID, hides client version, blocks LAN/UPnP/WebSeed leaks, and stops seeding at 100%.
+                    {t(settings.language, 'anonymousShortDesc')}
                   </div>
                 </div>
               </div>
@@ -917,10 +917,10 @@ export function AddDownloadModal({
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
             <div className="flex items-center gap-2 text-[var(--text-secondary)]">
               <span>
-                Size: <strong className="text-[var(--text-primary)]">{formatBytes(selectedTotalBytes)}</strong>
+                {t(settings.language, 'sizeLabel')} <strong className="text-[var(--text-primary)]">{formatBytes(selectedTotalBytes)}</strong>
               </span>
               <span>
-                (Disk space:{' '}
+                ({t(settings.language, 'freeLabel')}{' '}
                 <strong
                   className={
                     dirValidation?.errorCode === 'DISK_FULL'
@@ -930,20 +930,20 @@ export function AddDownloadModal({
                 >
                   {dirValidation?.diskSpace
                     ? formatBytes(dirValidation.diskSpace.freeBytes)
-                    : 'Unknown'}
+                    : t(settings.language, 'unknownLabel')}
                 </strong>
                 )
               </span>
             </div>
             {probe && probe.kind === 'http' && (
               <span className="text-[var(--text-muted)]">
-                Resume: {probe.resumeSupported ? 'Supported' : 'Not supported'}
+                {t(settings.language, 'resumeLabel')} {probe.resumeSupported ? t(settings.language, 'supportedLabel') : t(settings.language, 'singleStreamLabel')}
               </span>
             )}
           </div>
 
           {settings.showScheduleInPopup && (
-            <ScheduleControlsCard value={scheduleVal} onChange={setScheduleVal} />
+            <ScheduleControlsCard lang={settings.language} value={scheduleVal} onChange={setScheduleVal} />
           )}
 
           {submitError && (
@@ -977,7 +977,7 @@ export function AddDownloadModal({
               disabled={!canSubmit}
               className="h-9 rounded-xl bg-[var(--accent)] px-5 text-xs font-semibold tracking-wide text-white shadow-sm hover:bg-[var(--accent-hover)] active:bg-[var(--accent-active)] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
             >
-              {submitting ? 'ADDING...' : t(settings.language, 'downloadBtn')}
+              {submitting ? t(settings.language, 'addingLabel') : t(settings.language, 'downloadBtn')}
             </button>
           </div>
         </form>

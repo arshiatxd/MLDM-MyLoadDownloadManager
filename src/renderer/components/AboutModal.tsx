@@ -10,10 +10,12 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import type { UpdateStatus } from '../../shared/types';
+import { t, type TranslationKey } from '../../shared/i18n';
+import type { AppLanguage, UpdateStatus } from '../../shared/types';
 import { MyLoadLogo } from './MyLoadLogo';
 
 interface AboutModalProps {
+  lang: AppLanguage;
   open: boolean;
   appVersion: string;
   updateStatus: UpdateStatus;
@@ -24,18 +26,19 @@ interface AboutModalProps {
   onOpenRelease: () => void;
 }
 
-const SHORTCUTS = [
-  { keys: 'Ctrl + N', desc: 'Add new download' },
-  { keys: 'Ctrl + V', desc: 'Paste URL / magnet link from clipboard' },
-  { keys: 'Ctrl + F', desc: 'Focus search box' },
-  { keys: 'Ctrl + L', desc: 'Open activity logs' },
-  { keys: 'Ctrl + ,', desc: 'Open preferences' },
-  { keys: 'Space', desc: 'Pause / resume focused download' },
-  { keys: 'Delete', desc: 'Remove selected downloads' },
-  { keys: 'Alt + ← / →', desc: 'Reorder focused category filter tab' },
+const SHORTCUTS: Array<{ keys: string; descKey: TranslationKey }> = [
+  { keys: 'Ctrl + N', descKey: 'shortcutNewDownload' },
+  { keys: 'Ctrl + V', descKey: 'shortcutPasteUrl' },
+  { keys: 'Ctrl + F', descKey: 'shortcutFocusSearch' },
+  { keys: 'Ctrl + L', descKey: 'shortcutOpenLogs' },
+  { keys: 'Ctrl + ,', descKey: 'shortcutOpenPrefs' },
+  { keys: 'Space', descKey: 'shortcutPauseResume' },
+  { keys: 'Delete', descKey: 'shortcutRemove' },
+  { keys: 'Alt + ← / →', descKey: 'shortcutReorderTab' },
 ];
 
 export function AboutModal({
+  lang,
   open,
   appVersion,
   updateStatus,
@@ -72,7 +75,7 @@ export function AboutModal({
                 MyLoad Download Manager v{appVersion}
               </h2>
               <p className="text-[12px] text-[var(--text-secondary)]">
-                Open Source (MIT) &middot; HTTP/HTTPS &amp; BitTorrent Download Manager
+                {t(lang, 'aboutSubtitle')}
               </p>
             </div>
           </div>
@@ -91,18 +94,18 @@ export function AboutModal({
             {updateStatus.state === 'checking' && (
               <>
                 <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-text)]" />
-                <span>Checking GitHub for updates...</span>
+                <span>{t(lang, 'checkingUpdates')}</span>
               </>
             )}
             {updateStatus.state === 'up-to-date' && (
               <>
                 <CheckCircle2 className="h-4 w-4 text-[var(--success)]" />
-                <span>You have the latest version</span>
+                <span>{t(lang, 'latestVersionOk')}</span>
               </>
             )}
             {updateStatus.state === 'available' && (
               <span className="font-semibold text-[var(--accent-text)]">
-                v{updateStatus.latestVersion} available on GitHub
+                {t(lang, 'availableOnGithub', { ver: updateStatus.latestVersion ?? '' })}
               </span>
             )}
             {updateStatus.state === 'downloading' && (
@@ -126,7 +129,7 @@ export function AboutModal({
               <span className="text-[var(--danger)]">{updateStatus.error || 'Update check failed'}</span>
             )}
             {updateStatus.state === 'idle' && (
-              <span>Updates are published on GitHub Releases</span>
+              <span>{t(lang, 'updatesPublishedOnGithub')}</span>
             )}
           </div>
 
@@ -141,7 +144,7 @@ export function AboutModal({
                   className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-[11.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
                 >
                   <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                  <span>Release</span>
+                  <span>{t(lang, 'releaseBtn')}</span>
                 </button>
                 <button
                   type="button"
@@ -155,10 +158,10 @@ export function AboutModal({
                   )}
                   <span>
                     {updateStatus.state === 'downloaded'
-                      ? 'Install'
+                      ? t(lang, 'installBtn')
                       : updateStatus.state === 'paused'
-                        ? 'Resume'
-                        : 'Update Now'}
+                        ? t(lang, 'resume')
+                        : t(lang, 'updateNow')}
                   </span>
                 </button>
               </>
@@ -174,19 +177,19 @@ export function AboutModal({
                   className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-[11.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50 cursor-pointer"
                 >
                   <RefreshCw className="h-3 w-3" aria-hidden="true" />
-                  <span>Check</span>
+                  <span>{t(lang, 'checkBtn')}</span>
                 </button>
               )}
           </div>
         </div>
 
         <h3 className="mb-2 text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-          Keyboard Shortcuts
+          {t(lang, 'keyboardShortcutsTitle')}
         </h3>
         <div className="mb-4 space-y-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-3 text-[13px]">
           {SHORTCUTS.map((s) => (
             <div key={s.keys} className="flex items-center justify-between py-0.5">
-              <span className="text-[var(--text-secondary)]">{s.desc}</span>
+              <span className="text-[var(--text-secondary)]">{t(lang, s.descKey)}</span>
               <kbd className="rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[11.5px] text-[var(--text-primary)]">
                 {s.keys}
               </kbd>
@@ -205,7 +208,7 @@ export function AboutModal({
               className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
             >
               <ShieldCheck className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
-              <span>Privacy Policy</span>
+              <span>{t(lang, 'privacyPolicy')}</span>
             </button>
             <button
               type="button"
@@ -221,7 +224,7 @@ export function AboutModal({
             onClick={onClose}
             className="h-9 rounded-xl bg-[var(--accent)] px-5 text-[13px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] cursor-pointer"
           >
-            Close
+            {t(lang, 'close')}
           </button>
         </div>
       </div>

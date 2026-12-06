@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, DownloadCloud, X } from 'lucide-react';
 import { matchesCategory, sortDownloads } from '../shared/categories';
+import { t } from '../shared/i18n';
 import {
   DEFAULT_FILTER_TAB_ORDER,
   extractMultipleSources,
@@ -727,6 +728,7 @@ export function App() {
 
       {showUpdateBanner && (
         <UpdateBanner
+          lang={settings.language}
           status={updateStatus}
           onUpdateNow={() => void window.myload.downloadAndInstallUpdate()}
           onPauseUpdate={() => void window.myload.pauseUpdateDownload()}
@@ -791,14 +793,14 @@ export function App() {
                   }}
                   className="rounded-lg border border-[var(--danger)]/40 bg-[var(--bg-surface)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
                 >
-                  Inspect
+                  {t(settings.language, 'inspect')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setSettingsOpen(true)}
                   className="rounded-lg bg-[var(--accent)] px-2.5 py-1 text-[11.5px] font-semibold text-white hover:bg-[var(--accent-hover)] cursor-pointer"
                 >
-                  Open Settings
+                  {t(settings.language, 'openSettings')}
                 </button>
                 <button
                   type="button"
@@ -872,6 +874,7 @@ export function App() {
 
         {inspectorOpen && focusedItem && (
           <InspectorPanel
+            lang={settings.language}
             item={focusedItem}
             logs={logs}
             onClose={() => setInspectorOpen(false)}
@@ -900,7 +903,7 @@ export function App() {
           <div className="animate-modal-in flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-[var(--accent)] bg-[var(--bg-surface)] px-10 py-8 shadow-2xl">
             <DownloadCloud className="h-10 w-10 text-[var(--accent-text)]" />
             <div className="text-base font-semibold text-[var(--text-primary)]">
-              Drop URL, magnet link, .torrent, or URL list
+              {t(settings.language, 'dropOverlayTitle')}
             </div>
           </div>
         </div>
@@ -944,6 +947,7 @@ export function App() {
       />
 
       <LogsDrawer
+        lang={settings.language}
         open={logsOpen}
         logs={logs}
         onClose={() => setLogsOpen(false)}
@@ -955,6 +959,7 @@ export function App() {
       />
 
       <RemoveConfirmModal
+        lang={settings.language}
         open={Boolean(removeModal)}
         count={removeModal?.ids.length ?? 0}
         defaultDeleteFiles={removeModal?.deleteFilesDefault ?? false}
@@ -977,6 +982,7 @@ export function App() {
       />
 
       <ScheduleDownloadModal
+        lang={settings.language}
         item={scheduleModalItem}
         onClose={() => setScheduleModalItem(null)}
         onSave={async (id, schedule: DownloadSchedule | null) => {
@@ -986,12 +992,14 @@ export function App() {
       />
 
       <ShutdownCountdownModal
+        lang={settings.language}
         state={countdown}
         onCancel={() => void window.myload.cancelPowerCountdown()}
         onExecuteNow={() => void window.myload.executePowerNow()}
       />
 
       <AboutModal
+        lang={settings.language}
         open={aboutOpen}
         appVersion={appVersion}
         updateStatus={updateStatus}
@@ -1002,9 +1010,10 @@ export function App() {
         onOpenRelease={() => void window.myload.openUpdateReleasePage()}
       />
 
-      <PrivacyPolicyModal open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
+      <PrivacyPolicyModal lang={settings.language} open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
 
       <CopyrightModal
+        lang={settings.language}
         open={copyrightOpen}
         appVersion={appVersion}
         onClose={() => setCopyrightOpen(false)}

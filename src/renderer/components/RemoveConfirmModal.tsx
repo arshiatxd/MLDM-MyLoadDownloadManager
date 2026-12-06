@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Trash2, X } from 'lucide-react';
+import { t } from '../../shared/i18n';
+import type { AppLanguage } from '../../shared/types';
 
 interface RemoveConfirmModalProps {
+  lang: AppLanguage;
   open: boolean;
   count: number;
   defaultDeleteFiles: boolean;
@@ -10,6 +13,7 @@ interface RemoveConfirmModalProps {
 }
 
 export function RemoveConfirmModal({
+  lang,
   open,
   count,
   defaultDeleteFiles,
@@ -53,7 +57,7 @@ export function RemoveConfirmModal({
           <div className="flex items-center gap-2 text-[var(--danger)]">
             <Trash2 className="h-4 w-4" aria-hidden="true" />
             <h2 id="remove-modal-title" className="text-base font-semibold text-[var(--text-primary)]">
-              {count > 1 ? `Remove all ${count} downloads?` : 'Remove 1 download?'}
+              {count > 1 ? t(lang, 'removeTitleMany', { count }) : t(lang, 'removeTitleOne')}
             </h2>
           </div>
           <button
@@ -67,7 +71,7 @@ export function RemoveConfirmModal({
         </div>
 
         <p className="mb-3 text-[13px] text-[var(--text-secondary)]">
-          Selected items will be stopped and removed from the MyLoad queue.
+          {t(lang, 'removeBody')}
         </p>
 
         <label className="mb-5 flex cursor-pointer items-center gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-3 text-[13px] text-[var(--text-primary)]">
@@ -77,7 +81,7 @@ export function RemoveConfirmModal({
             onChange={(e) => setDeleteFiles(e.target.checked)}
             className="h-4 w-4 accent-[var(--accent)]"
           />
-          <span>Also delete downloaded / partial files from disk</span>
+          <span>{t(lang, 'removeDeleteFiles')}</span>
         </label>
 
         <div className="flex justify-end gap-2">
@@ -86,14 +90,14 @@ export function RemoveConfirmModal({
             onClick={onClose}
             className="h-9 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
           >
-            Cancel
+            {t(lang, 'cancel')}
           </button>
           <button
             type="button"
             onClick={() => onConfirm(deleteFiles)}
             className="h-9 rounded-md bg-[var(--accent)] px-4 text-[13px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
           >
-            {count > 1 ? `Remove all (${count})` : 'Remove'}
+            {count > 1 ? t(lang, 'removeAllCount', { count }) : t(lang, 'remove')}
           </button>
         </div>
       </div>

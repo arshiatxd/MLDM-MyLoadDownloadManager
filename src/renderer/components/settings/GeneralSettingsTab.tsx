@@ -16,17 +16,6 @@ import { CustomSelect } from '../CustomSelect';
 import { DirectoryStatusBanner } from '../DirectoryStatusBanner';
 import { CategoryDirectoryRow } from './CategoryDirectoryRow';
 
-const DUPLICATE_POLICY_OPTIONS: Array<{ value: DuplicatePolicy; label: string }> = [
-  { value: 'auto-rename', label: 'Auto-rename (e.g. file (1).zip)' },
-  { value: 'overwrite', label: 'Overwrite existing file' },
-  { value: 'ask', label: 'Ask in confirmation dialog' },
-];
-
-const MULTIPART_DEFAULT_OPTIONS: Array<{ value: MultiPartDefaultAction; label: string }> = [
-  { value: 'all', label: 'Download all detected parts automatically' },
-  { value: 'single', label: 'Download only the clicked part' },
-];
-
 const LANGUAGE_OPTIONS: Array<{ value: AppLanguage; label: string }> = LANGUAGES.map((l) => ({
   value: l.code,
   label: l.label,
@@ -43,6 +32,16 @@ export function GeneralSettingsTab({
   bridgeStatus,
   onUpdate,
 }: GeneralSettingsTabProps) {
+  const lang = settings.language;
+  const duplicatePolicyOptions: Array<{ value: DuplicatePolicy; label: string }> = [
+    { value: 'auto-rename', label: t(lang, 'dupAutoRename') },
+    { value: 'overwrite', label: t(lang, 'dupOverwrite') },
+    { value: 'ask', label: t(lang, 'dupAsk') },
+  ];
+  const multipartDefaultOptions: Array<{ value: MultiPartDefaultAction; label: string }> = [
+    { value: 'all', label: t(lang, 'multiPartAllAuto') },
+    { value: 'single', label: t(lang, 'multiPartSingleOnly') },
+  ];
   const [dirValidation, setDirValidation] = useState<DirectoryValidationResult | null>(null);
   const [checkingDir, setCheckingDir] = useState(false);
   const [cacheDirValidation, setCacheDirValidation] = useState<DirectoryValidationResult | null>(null);
@@ -157,8 +156,11 @@ export function GeneralSettingsTab({
       const res = await window.myload.clearDownloadCache();
       setCacheClearStatus(
         res.removedFiles === 0
-          ? 'Cache is already clean.'
-          : `Removed ${res.removedFiles} unused file${res.removedFiles === 1 ? '' : 's'} (${formatBytes(res.freedBytes)} freed).`
+          ? t(lang, 'cacheAlreadyClean')
+          : t(lang, 'cacheClearedSummary', {
+              count: res.removedFiles,
+              size: formatBytes(res.freedBytes),
+            })
       );
     } catch {
       setCacheClearStatus('Unable to clear cache folder.');
@@ -227,12 +229,12 @@ export function GeneralSettingsTab({
 
       <section className="border-t border-[var(--border-subtle)] pt-4">
         <h3 className="mb-2 text-sm font-semibold text-[var(--text-primary)]">
-          Download Folder
+          {t(lang, 'downloadFolderSection')}
         </h3>
 
         <div
           role="radiogroup"
-          aria-label="Download folder routing mode"
+          aria-label={t(lang, 'downloadFolderSection')}
           className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2"
         >
           <button
@@ -247,10 +249,10 @@ export function GeneralSettingsTab({
             }`}
           >
             <div className="text-[13px] font-semibold text-[var(--text-primary)]">
-              All downloads in the same folder
+              {t(lang, 'sameFolderTitle')}
             </div>
             <div className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
-              Save every file type to one default folder.
+              {t(lang, 'sameFolderDesc')}
             </div>
           </button>
 
@@ -266,17 +268,17 @@ export function GeneralSettingsTab({
             }`}
           >
             <div className="text-[13px] font-semibold text-[var(--text-primary)]">
-              Specific folder per file type
+              {t(lang, 'perCategoryTitle')}
             </div>
             <div className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
-              Set custom folders for Videos, Images, Docs, Archives, Torrents &amp; Other.
+              {t(lang, 'perCategoryDesc')}
             </div>
           </button>
         </div>
 
         {settings.folderRoutingMode === 'per-category' && (
           <div className="mb-1 text-[12px] font-medium text-[var(--text-secondary)]">
-            Default / fallback folder (used for any file type left blank below)
+            {t(lang, 'fallbackFolderHint')}
           </div>
         )}
 
@@ -285,7 +287,7 @@ export function GeneralSettingsTab({
             type="text"
             value={settings.defaultDownloadDir}
             onChange={(e) => onUpdate({ defaultDownloadDir: e.target.value })}
-            aria-label="Default download folder"
+            aria-label={t(lang, 'downloadFolderSection')}
             className="ml-input h-9 flex-1"
           />
           <button
@@ -294,19 +296,20 @@ export function GeneralSettingsTab({
             className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
           >
             <FolderOpen className="h-4 w-4" />
-            <span>Browse</span>
+            <span>{t(lang, 'browse')}</span>
           </button>
         </div>
-        <DirectoryStatusBanner validation={dirValidation} checking={checkingDir} />
+        <DirectoryStatusBanner validation={dirValidation} checking={checkingDir} lang={lang} />
 
         {settings.folderRoutingMode === 'per-category' && (
           <div className="animate-menu-open mt-3 space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/60 p-3">
             <div className="text-[12px] font-semibold text-[var(--text-primary)]">
-              Download Folder by File Type
+              {t(lang, 'folderByTypeTitle')}
             </div>
             {FILE_CATEGORIES.map((cat) => (
               <CategoryDirectoryRow
                 key={cat}
+                lang={lang}
                 category={cat}
                 value={settings.categoryDownloadDirs?.[cat] ?? ''}
                 defaultDownloadDir={settings.defaultDownloadDir}
@@ -320,10 +323,10 @@ export function GeneralSettingsTab({
       <section className="border-t border-[var(--border-subtle)] pt-4">
         <div className="mb-2">
           <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-            Download Cache Folder
+            {t(lang, 'cacheFolderTitle')}
           </h3>
           <p className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
-            Store temporary download parts here so incomplete threads do not appear in your download folder until finished.
+            {t(lang, 'cacheFolderDesc')}
           </p>
         </div>
 
@@ -335,7 +338,7 @@ export function GeneralSettingsTab({
               onChange={(e) => onUpdate({ useDownloadCacheDir: e.target.checked })}
               className="h-4 w-4 accent-[var(--accent)]"
             />
-            <span>Use temporary cache folder during downloads</span>
+            <span>{t(lang, 'useCacheFolderLabel')}</span>
           </label>
 
           <div className="flex items-center gap-2">
@@ -344,7 +347,7 @@ export function GeneralSettingsTab({
               disabled={!settings.useDownloadCacheDir}
               value={settings.downloadCacheDir}
               onChange={(e) => onUpdate({ downloadCacheDir: e.target.value })}
-              aria-label="Download cache folder"
+              aria-label={t(lang, 'cacheFolderTitle')}
               className="ml-input h-9 flex-1 disabled:cursor-not-allowed disabled:opacity-50"
             />
             <button
@@ -354,22 +357,22 @@ export function GeneralSettingsTab({
               className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
             >
               <FolderOpen className="h-4 w-4" />
-              <span>Browse</span>
+              <span>{t(lang, 'browse')}</span>
             </button>
             <button
               type="button"
               disabled={!settings.useDownloadCacheDir}
               onClick={() => void resetCacheDir()}
-              title="Reset to default MyLoad cache folder"
+              title={t(lang, 'reset')}
               className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              <span>Reset</span>
+              <span>{t(lang, 'reset')}</span>
             </button>
           </div>
 
           {settings.useDownloadCacheDir && (
-            <DirectoryStatusBanner validation={cacheDirValidation} checking={checkingCacheDir} />
+            <DirectoryStatusBanner validation={cacheDirValidation} checking={checkingCacheDir} lang={lang} />
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
@@ -380,7 +383,7 @@ export function GeneralSettingsTab({
               className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              <span>{clearingCache ? 'Clearing…' : 'Clear unused cache'}</span>
+              <span>{clearingCache ? t(lang, 'clearingCache') : t(lang, 'clearUnusedCache')}</span>
             </button>
             {cacheClearStatus && (
               <span className="text-[12px] text-[var(--text-secondary)]">{cacheClearStatus}</span>
@@ -391,7 +394,7 @@ export function GeneralSettingsTab({
 
       <section className="border-t border-[var(--border-subtle)] pt-4">
         <h3 className="mb-2 text-sm font-semibold text-[var(--text-primary)]">
-          Download Behavior
+          {t(lang, 'downloadBehaviorTitle')}
         </h3>
         <div className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/60 p-3.5">
           <label className="flex cursor-pointer items-center gap-2.5 text-[var(--text-primary)]">
@@ -401,7 +404,7 @@ export function GeneralSettingsTab({
               onChange={(e) => onUpdate({ alwaysUseDefaultDir: e.target.checked })}
               className="h-4 w-4 accent-[var(--accent)]"
             />
-            <span>Always download to default folder</span>
+            <span>{t(lang, 'alwaysUseDefaultFolder')}</span>
           </label>
           <label className="flex cursor-pointer items-center gap-2.5 text-[var(--text-primary)]">
             <input
@@ -410,9 +413,7 @@ export function GeneralSettingsTab({
               onChange={(e) => onUpdate({ useCompactDownloadPopup: e.target.checked })}
               className="h-4 w-4 accent-[var(--accent)]"
             />
-            <span>
-              Show compact download frame on browser download (keeps full app closed)
-            </span>
+            <span>{t(lang, 'compactPopupSetting')}</span>
           </label>
           <label className="flex cursor-pointer items-center gap-2.5 text-[var(--text-primary)]">
             <input
@@ -421,7 +422,7 @@ export function GeneralSettingsTab({
               onChange={(e) => onUpdate({ autoDownloadOnClick: e.target.checked })}
               className="h-4 w-4 accent-[var(--accent)]"
             />
-            <span>Auto-download immediately on click (skip confirmation box)</span>
+            <span>{t(lang, 'autoDownloadOnClickSetting')}</span>
           </label>
           <label className="flex cursor-pointer items-center gap-2.5 text-[var(--text-primary)]">
             <input
@@ -430,7 +431,7 @@ export function GeneralSettingsTab({
               onChange={(e) => onUpdate({ showConfirmationDialog: e.target.checked })}
               className="h-4 w-4 accent-[var(--accent)]"
             />
-            <span>Show download confirmation box for manual &amp; dropped links</span>
+            <span>{t(lang, 'showConfirmManualSetting')}</span>
           </label>
           <label className="flex cursor-pointer items-center gap-2.5 text-[var(--text-primary)]">
             <input
@@ -439,14 +440,14 @@ export function GeneralSettingsTab({
               onChange={(e) => onUpdate({ showScheduleInPopup: e.target.checked })}
               className="h-4 w-4 accent-[var(--accent)]"
             />
-            <span>Show schedule options (start &amp; stop time) in download popup</span>
+            <span>{t(lang, 'showSchedulePopupSetting')}</span>
           </label>
         </div>
       </section>
 
       <section className="border-t border-[var(--border-subtle)] pt-4">
         <h3 className="mb-2 text-sm font-semibold text-[var(--text-primary)]">
-          Multi-Part File Detection
+          {t(lang, 'multiPartTitle')}
         </h3>
         <div className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/60 p-3.5">
           <label className="flex cursor-pointer items-center gap-2.5 text-[var(--text-primary)]">
@@ -456,9 +457,7 @@ export function GeneralSettingsTab({
               onChange={(e) => onUpdate({ detectMultiPartEnabled: e.target.checked })}
               className="h-4 w-4 accent-[var(--accent)]"
             />
-            <span>
-              Scan websites &amp; URLs for multi-part archives (.part01.rar, .001, .r00, etc.)
-            </span>
+            <span>{t(lang, 'scanMultiPartSetting')}</span>
           </label>
           <label
             className={`flex items-center gap-2.5 ${
@@ -474,18 +473,18 @@ export function GeneralSettingsTab({
               onChange={(e) => onUpdate({ multiPartDontAskAgain: !e.target.checked })}
               className="h-4 w-4 accent-[var(--accent)]"
             />
-            <span>Ask whether to download all detected parts together</span>
+            <span>{t(lang, 'askMultiPartSetting')}</span>
           </label>
           {settings.detectMultiPartEnabled && settings.multiPartDontAskAgain && (
             <div className="pt-1 pl-6">
               <div className="mb-1 text-[12px] text-[var(--text-secondary)]">
-                Default action when not asking
+                {t(lang, 'defaultMultiPartAction')}
               </div>
               <CustomSelect
                 value={settings.multiPartDefaultAction}
-                options={MULTIPART_DEFAULT_OPTIONS}
+                options={multipartDefaultOptions}
                 onChange={(v) => onUpdate({ multiPartDefaultAction: v })}
-                ariaLabel="Default multi-part action"
+                ariaLabel={t(lang, 'defaultMultiPartAction')}
                 className="w-full max-w-sm"
               />
             </div>
@@ -495,20 +494,20 @@ export function GeneralSettingsTab({
 
       <section className="border-t border-[var(--border-subtle)] pt-4">
         <h3 className="mb-2 text-sm font-semibold text-[var(--text-primary)]">
-          Duplicate File Handling
+          {t(lang, 'duplicateHandlingTitle')}
         </h3>
         <CustomSelect
           value={settings.duplicatePolicy}
-          options={DUPLICATE_POLICY_OPTIONS}
+          options={duplicatePolicyOptions}
           onChange={(v) => onUpdate({ duplicatePolicy: v })}
-          ariaLabel="Duplicate file handling rule"
+          ariaLabel={t(lang, 'duplicateHandlingTitle')}
           className="w-full max-w-xs"
         />
       </section>
 
       <section className="border-t border-[var(--border-subtle)] pt-4">
         <h3 className="mb-2 text-sm font-semibold text-[var(--text-primary)]">
-          Clipboard &amp; Notifications
+          {t(lang, 'clipboardNotificationsTitle')}
         </h3>
         <div className="space-y-2">
           <div>
@@ -519,10 +518,10 @@ export function GeneralSettingsTab({
                 onChange={(e) => onUpdate({ watchClipboard: e.target.checked })}
                 className="h-4 w-4 accent-[var(--accent)]"
               />
-              <span>Auto-fill last copied downloadable link when opening Add Download</span>
+              <span>{t(lang, 'autoFillClipboardSetting')}</span>
             </label>
             <p className="mt-0.5 pl-6 text-[12px] text-[var(--text-secondary)]">
-              Silently remembers the last copied download link in memory — never opens popups automatically.
+              {t(lang, 'autoFillClipboardDesc')}
             </p>
           </div>
           <label className="flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
@@ -532,7 +531,7 @@ export function GeneralSettingsTab({
               onChange={(e) => onUpdate({ desktopNotifications: e.target.checked })}
               className="h-4 w-4 accent-[var(--accent)]"
             />
-            <span>Show desktop notification when download finishes</span>
+            <span>{t(lang, 'desktopNotifySetting')}</span>
           </label>
           <label className="flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
             <input
@@ -541,7 +540,7 @@ export function GeneralSettingsTab({
               onChange={(e) => onUpdate({ completionSound: e.target.checked })}
               className="h-4 w-4 accent-[var(--accent)]"
             />
-            <span>Play subtle chime when download completes</span>
+            <span>{t(lang, 'completionChimeSetting')}</span>
           </label>
         </div>
       </section>
@@ -550,7 +549,7 @@ export function GeneralSettingsTab({
         <div className="mb-2 flex items-center justify-between">
           <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
             <Globe className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
-            <span>Browser Integration (Chrome / Edge / Brave)</span>
+            <span>{t(lang, 'browserIntegrationTitle')}</span>
           </h3>
           <span
             className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${
@@ -562,10 +561,10 @@ export function GeneralSettingsTab({
             }`}
           >
             {bridgeStatus?.running
-              ? `Listening on 127.0.0.1:${bridgeStatus.port}`
+              ? t(lang, 'listeningOnPort', { port: bridgeStatus.port })
               : bridgeStatus?.error
-                ? 'Bridge error'
-                : 'Stopped'}
+                ? t(lang, 'bridgeError')
+                : t(lang, 'bridgeStopped')}
           </span>
         </div>
 
@@ -577,12 +576,12 @@ export function GeneralSettingsTab({
               onChange={(e) => onUpdate({ browserBridgeEnabled: e.target.checked })}
               className="h-4 w-4 accent-[var(--accent)]"
             />
-            <span>Enable local browser extension bridge</span>
+            <span>{t(lang, 'enableBridgeSetting')}</span>
           </label>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="flex items-center gap-2 text-[var(--text-secondary)]">
-              <span>Bridge port:</span>
+              <span>{t(lang, 'bridgePortLabel')}</span>
               <input
                 type="number"
                 min={1024}
@@ -612,22 +611,22 @@ export function GeneralSettingsTab({
                   className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 text-[12.5px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                 >
                   <Puzzle className="h-4 w-4" aria-hidden="true" />
-                  <span>{addingExtension ? 'Preparing…' : 'Add to Browser'}</span>
+                  <span>{addingExtension ? t(lang, 'preparing') : t(lang, 'addToBrowser')}</span>
                   <ChevronDown className="h-3.5 w-3.5 opacity-85" aria-hidden="true" />
                 </button>
 
                 {browserMenuOpen && (
                   <div
                     role="menu"
-                    aria-label="Choose installed browser"
+                    aria-label={t(lang, 'installedBrowsers')}
                     className="animate-menu-open absolute left-0 top-full z-30 mt-1.5 w-64 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5 shadow-xl"
                   >
                     <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                      Installed Browsers
+                      {t(lang, 'installedBrowsers')}
                     </div>
                     {loadingBrowsers ? (
                       <div className="px-2.5 py-2 text-[12px] text-[var(--text-secondary)]">
-                        Detecting installed browsers…
+                        {t(lang, 'detectingBrowsers')}
                       </div>
                     ) : installedBrowsers && installedBrowsers.length > 0 ? (
                       <div className="space-y-0.5">
@@ -648,13 +647,13 @@ export function GeneralSettingsTab({
                       </div>
                     ) : (
                       <div className="space-y-2 px-2.5 py-2 text-[12px] text-[var(--text-secondary)]">
-                        <div>No supported Chromium browser detected automatically.</div>
+                        <div>{t(lang, 'noChromiumDetected')}</div>
                         <button
                           type="button"
                           onClick={() => void handleInstallIntoBrowser()}
                           className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
                         >
-                          Sync &amp; Open Extension Folder
+                          {t(lang, 'syncOpenExtFolder')}
                         </button>
                       </div>
                     )}
@@ -668,7 +667,7 @@ export function GeneralSettingsTab({
                 className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[12.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
               >
                 <FolderOpen className="h-4 w-4" aria-hidden="true" />
-                <span>Open Extension Folder</span>
+                <span>{t(lang, 'openExtensionFolder')}</span>
               </button>
             </div>
           </div>
@@ -689,15 +688,9 @@ export function GeneralSettingsTab({
           )}
 
           <ol className="list-decimal space-y-0.5 pl-4 text-[12px] text-[var(--text-secondary)]">
-            <li>
-              Click <strong>Add to Browser</strong> and choose your browser to sync the extension to a permanent folder, copy its path, and open its extensions page.
-            </li>
-            <li>
-              Enable <strong>Developer mode</strong> in the top-right corner.
-            </li>
-            <li>
-              Click <strong>Load unpacked</strong> and paste the copied path (it stays installed permanently after closing the browser).
-            </li>
+            <li>{t(lang, 'extStep1')}</li>
+            <li>{t(lang, 'extStep2')}</li>
+            <li>{t(lang, 'extStep3')}</li>
           </ol>
         </div>
       </section>

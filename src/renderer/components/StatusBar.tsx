@@ -10,8 +10,8 @@ import {
   Power,
   ShieldCheck,
 } from 'lucide-react';
-import { POWER_ACTION_LABELS, formatSpeed } from '../../shared/constants';
-import { t, tQueueMode } from '../../shared/i18n';
+import { formatSpeed } from '../../shared/constants';
+import { t, tPowerAction, tQueueMode } from '../../shared/i18n';
 import type { AppSettings, GlobalStats, QueueMode, SpeedUnit } from '../../shared/types';
 import { CustomSelect } from './CustomSelect';
 
@@ -104,11 +104,16 @@ export function StatusBar({
     QUEUE_CYCLE[(QUEUE_CYCLE.indexOf(settings.queueMode) + 1) % QUEUE_CYCLE.length];
 
   const nb = stats.networkBalance;
+  const lang = settings.language;
+  const modeName = t(
+    lang,
+    settings.gamingModeProfile === 'gaming' ? 'gamingModeName' : 'surfingModeName'
+  );
   const gamingLabel = !settings.gamingModeEnabled
-    ? 'Gaming / Surfing: Off'
+    ? t(lang, 'gamingOff')
     : nb.active
-      ? `${settings.gamingModeProfile === 'gaming' ? 'Gaming' : 'Surfing'}${nb.rttMs !== null ? ` · ${nb.rttMs}ms` : ''}${nb.effectiveDownloadLimit ? ` · ${formatSpeed(nb.effectiveDownloadLimit)}` : ''}`
-      : `${settings.gamingModeProfile === 'gaming' ? 'Gaming' : 'Surfing'} Mode Ready`;
+      ? `${modeName}${nb.rttMs !== null ? ` · ${nb.rttMs}ms` : ''}${nb.effectiveDownloadLimit ? ` · ${formatSpeed(nb.effectiveDownloadLimit)}` : ''}`
+      : t(lang, 'modeReady', { mode: modeName });
 
   return (
     <footer
@@ -152,7 +157,7 @@ export function StatusBar({
             >
               <div className="mb-2.5 flex items-center justify-between">
                 <span className="text-[13px] font-semibold text-[var(--text-primary)]">
-                  Speed Limits
+                  {t(lang, 'speedLimitsTitle')}
                 </span>
                 {(settings.downloadSpeedLimitEnabled || settings.uploadSpeedLimitEnabled) && (
                   <button
@@ -165,7 +170,7 @@ export function StatusBar({
                     }
                     className="text-[12px] font-medium text-[var(--accent-text)] hover:underline"
                   >
-                    Set No Limit
+                    {t(lang, 'setNoLimit')}
                   </button>
                 )}
               </div>
@@ -181,7 +186,7 @@ export function StatusBar({
                       }
                       className="h-4 w-4 accent-[var(--accent)]"
                     />
-                    <span>Limit Download Speed</span>
+                    <span>{t(lang, 'limitDownloadSpeed')}</span>
                   </label>
                   <div className="flex items-center gap-2 pl-6">
                     <input
@@ -223,7 +228,7 @@ export function StatusBar({
                       }
                       className="h-4 w-4 accent-[var(--accent)]"
                     />
-                    <span>Limit Upload Speed (Torrents)</span>
+                    <span>{t(lang, 'limitUploadSpeed')}</span>
                   </label>
                   <div className="flex items-center gap-2 pl-6">
                     <input
@@ -291,8 +296,8 @@ export function StatusBar({
 
         {(stats.activeCount > 0 || stats.queuedCount > 0) && (
           <span className="hidden text-[12px] lg:inline">
-            {stats.activeCount} active
-            {stats.queuedCount > 0 ? ` · ${stats.queuedCount} queued` : ''}
+            {t(lang, 'activeCount', { count: stats.activeCount })}
+            {stats.queuedCount > 0 ? ` · ${t(lang, 'queuedCount', { count: stats.queuedCount })}` : ''}
           </span>
         )}
       </div>
@@ -313,7 +318,7 @@ export function StatusBar({
           >
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden md:inline">
-              {stats.preventSleepActive ? 'Awake lock active' : 'Sleep guard on'}
+              {stats.preventSleepActive ? t(lang, 'awakeLockActive') : t(lang, 'sleepGuardOn')}
             </span>
           </span>
         )}
@@ -326,7 +331,11 @@ export function StatusBar({
             className="inline-flex h-7 items-center gap-1 rounded bg-[var(--accent-soft)] px-2.5 text-[12px] font-medium text-[var(--accent-text)] hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)]"
           >
             <Power className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>After finish: {POWER_ACTION_LABELS[settings.autoPowerAction]} ✕</span>
+            <span>
+              {t(lang, 'afterFinishLabel', {
+                action: tPowerAction(lang, settings.autoPowerAction),
+              })}
+            </span>
           </button>
         )}
 
@@ -388,7 +397,7 @@ export function StatusBar({
                 onClick={onOpenCopyright}
                 className="font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
               >
-                Created by <span className="font-semibold text-[var(--text-primary)]">arshiatxd</span>
+                {t(lang, 'createdBy')} <span className="font-semibold text-[var(--text-primary)]">arshiatxd</span>
               </button>
             </div>
           )}

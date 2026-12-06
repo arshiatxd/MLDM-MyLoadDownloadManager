@@ -22,8 +22,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { POWER_ACTION_LABELS } from '../../shared/constants';
-import { t } from '../../shared/i18n';
+import { t, tPowerAction } from '../../shared/i18n';
 import type { AppLanguage, PowerAction, SortBy } from '../../shared/types';
 import { CustomSelect } from './CustomSelect';
 
@@ -60,19 +59,20 @@ interface ActionToolbarProps {
   onQuitApp: () => void;
 }
 
-const SORT_OPTIONS: Array<{ value: SortBy; label: string }> = [
-  { value: 'newest', label: 'Newest' },
-  { value: 'oldest', label: 'Oldest' },
-  { value: 'queue', label: 'Queue order' },
-  { value: 'name', label: 'Name (A–Z)' },
-  { value: 'size', label: 'Size' },
-  { value: 'progress', label: 'Progress' },
-  { value: 'status', label: 'Status' },
+const SORT_OPTION_KEYS: Array<{ value: SortBy; key: string }> = [
+  { value: 'newest', key: 'sortNewest' },
+  { value: 'oldest', key: 'sortOldest' },
+  { value: 'queue', key: 'sortQueue' },
+  { value: 'name', key: 'sortName' },
+  { value: 'size', key: 'sortSize' },
+  { value: 'progress', key: 'sortProgress' },
+  { value: 'status', key: 'sortStatus' },
 ];
 
 const POWER_OPTIONS: PowerAction[] = ['off', 'shutdown', 'sleep', 'hibernate', 'exit'];
 
 export function ActionToolbar(props: ActionToolbarProps) {
+  const sortOptions = SORT_OPTION_KEYS.map((o) => ({ value: o.value, label: t(props.lang, o.key) }));
   const [menuOpen, setMenuOpen] = useState(false);
   const [powerSubOpen, setPowerSubOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -165,14 +165,14 @@ export function ActionToolbar(props: ActionToolbarProps) {
                 ? 'bg-[var(--danger-soft)]/60 text-[var(--danger)] hover:bg-[var(--danger-soft)]'
                 : 'text-[var(--text-primary)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]'
             }`}
-            title={`${props.allSelected && props.selectedCount > 1 ? 'Delete all' : t(props.lang, 'remove')} (Delete)`}
+            title={`${props.allSelected && props.selectedCount > 1 ? t(props.lang, 'deleteAll') : t(props.lang, 'remove')} (Delete)`}
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             {props.selectedCount > 1 ? (
               <span>
                 {props.allSelected
-                  ? `Delete all (${props.selectedCount})`
-                  : `Delete (${props.selectedCount})`}
+                  ? t(props.lang, 'deleteAllCount', { count: props.selectedCount })
+                  : t(props.lang, 'deleteCount', { count: props.selectedCount })}
               </span>
             ) : (
               <span className={props.selectedCount > 0 ? '' : 'hidden xl:inline'}>
@@ -184,7 +184,7 @@ export function ActionToolbar(props: ActionToolbarProps) {
 
         <CustomSelect
           value={props.sortBy}
-          options={SORT_OPTIONS}
+          options={sortOptions}
           onChange={props.onSortChange}
           ariaLabel="Sort downloads"
           className="w-40"
@@ -281,7 +281,7 @@ export function ActionToolbar(props: ActionToolbarProps) {
                 className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
               >
                 <ClipboardPaste className="h-4 w-4 text-[var(--text-secondary)]" />
-                <span>Paste URLs from clipboard</span>
+                <span>{t(props.lang, 'menuPasteUrls')}</span>
               </button>
 
               <button
@@ -294,7 +294,7 @@ export function ActionToolbar(props: ActionToolbarProps) {
                 className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
               >
                 <FileUp className="h-4 w-4 text-[var(--text-secondary)]" />
-                <span>Import URLs from file...</span>
+                <span>{t(props.lang, 'menuImportUrls')}</span>
               </button>
 
               <button
@@ -307,7 +307,7 @@ export function ActionToolbar(props: ActionToolbarProps) {
                 className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
               >
                 <Upload className="h-4 w-4 text-[var(--text-secondary)]" />
-                <span>Export download links...</span>
+                <span>{t(props.lang, 'menuExportLinks')}</span>
               </button>
 
               <div className="my-1 h-px bg-[var(--border-subtle)]" />
@@ -328,12 +328,12 @@ export function ActionToolbar(props: ActionToolbarProps) {
                           : 'text-[var(--text-secondary)]'
                       }`}
                     />
-                    <span>Auto shutdown</span>
+                    <span>{t(props.lang, 'menuAutoShutdown')}</span>
                   </span>
                   <span className="flex items-center gap-1 text-[12px] text-[var(--text-secondary)]">
                     {props.autoPowerAction !== 'off' && (
                       <span className="text-[var(--accent-text)]">
-                        {POWER_ACTION_LABELS[props.autoPowerAction]}
+                        {tPowerAction(props.lang, props.autoPowerAction)}
                       </span>
                     )}
                     <ChevronRight className="h-3.5 w-3.5" />
@@ -361,7 +361,7 @@ export function ActionToolbar(props: ActionToolbarProps) {
                               : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
                           }`}
                         >
-                          <span>{POWER_ACTION_LABELS[act]}</span>
+                          <span>{tPowerAction(props.lang, act)}</span>
                           {active && <span>✓</span>}
                         </button>
                       );
@@ -406,7 +406,7 @@ export function ActionToolbar(props: ActionToolbarProps) {
                 className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
               >
                 <RotateCcw className="h-4 w-4 text-[var(--text-secondary)]" />
-                <span>Reset filter tabs order</span>
+                <span>{t(props.lang, 'menuResetFilterOrder')}</span>
               </button>
 
               <button
@@ -433,12 +433,12 @@ export function ActionToolbar(props: ActionToolbarProps) {
               >
                 <span className="flex items-center gap-2.5">
                   <RefreshCw className="h-4 w-4 text-[var(--text-secondary)]" />
-                  <span>Check for updates</span>
+                  <span>{t(props.lang, 'menuCheckUpdates')}</span>
                 </span>
                 {props.updateAvailable && (
                   <span
                     className="h-2 w-2 rounded-full bg-[var(--accent)]"
-                    aria-label="New version available"
+                    aria-label={t(props.lang, 'newVersionAvailable')}
                   />
                 )}
               </button>
@@ -453,7 +453,7 @@ export function ActionToolbar(props: ActionToolbarProps) {
                 className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
               >
                 <Info className="h-4 w-4 text-[var(--text-secondary)]" />
-                <span>About MyLoad Download Manager</span>
+                <span>{t(props.lang, 'menuAbout')}</span>
               </button>
 
               <div className="my-1 h-px bg-[var(--border-subtle)]" />
@@ -468,7 +468,7 @@ export function ActionToolbar(props: ActionToolbarProps) {
                 className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] text-[var(--danger)] hover:bg-[var(--danger-soft)]"
               >
                 <LogOut className="h-4 w-4" />
-                <span>Quit MyLoad Download Manager</span>
+                <span>{t(props.lang, 'menuQuit')}</span>
               </button>
             </div>
           )}

@@ -1,14 +1,16 @@
 import { Power } from 'lucide-react';
-import { POWER_ACTION_LABELS } from '../../shared/constants';
-import type { ShutdownCountdownState } from '../../shared/types';
+import { t, tPowerAction } from '../../shared/i18n';
+import type { AppLanguage, ShutdownCountdownState } from '../../shared/types';
 
 interface ShutdownCountdownModalProps {
+  lang: AppLanguage;
   state: ShutdownCountdownState | null;
   onCancel: () => void;
   onExecuteNow: () => void;
 }
 
 export function ShutdownCountdownModal({
+  lang,
   state,
   onCancel,
   onExecuteNow,
@@ -31,16 +33,19 @@ export function ShutdownCountdownModal({
           </div>
           <div>
             <h2 id="power-countdown-title" className="text-base font-semibold text-[var(--text-primary)]">
-              All downloads finished
+              {t(lang, 'allDownloadsFinished')}
             </h2>
             <p className="text-xs text-[var(--text-secondary)]">
-              Scheduled action: <strong className="text-[var(--accent-text)]">{POWER_ACTION_LABELS[state.action]}</strong>
+              {t(lang, 'scheduledActionLabel')}{' '}
+              <strong className="text-[var(--accent-text)]">
+                {tPowerAction(lang, state.action)}
+              </strong>
             </p>
           </div>
         </div>
 
         <p className="mb-3 text-sm text-[var(--text-primary)]">
-          Executing in <strong className="font-mono text-[var(--accent-text)]">{state.remainingSeconds}s</strong>...
+          {t(lang, 'executingInSeconds', { sec: state.remainingSeconds })}
         </p>
 
         <div className="mb-5 h-2 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
@@ -56,7 +61,7 @@ export function ShutdownCountdownModal({
             onClick={onExecuteNow}
             className="h-9 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
           >
-            Run Now
+            {t(lang, 'runNow')}
           </button>
           <button
             type="button"
@@ -64,7 +69,7 @@ export function ShutdownCountdownModal({
             onClick={onCancel}
             className="h-9 rounded-md bg-[var(--accent)] px-5 text-xs font-semibold text-white hover:bg-[var(--accent-hover)]"
           >
-            Cancel
+            {t(lang, 'cancel')}
           </button>
         </div>
       </div>

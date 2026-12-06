@@ -1,4 +1,5 @@
 import { Activity } from 'lucide-react';
+import { t } from '../../../shared/i18n';
 import type {
   AppSettings,
   GamingModeProfile,
@@ -18,12 +19,13 @@ interface SpeedSettingsTabProps {
 }
 
 export function SpeedSettingsTab({ settings, onUpdate }: SpeedSettingsTabProps) {
+  const lang = settings.language;
   return (
     <div className="space-y-5">
       <section>
         <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
           <Activity className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
-          <span>Gaming / Surfing Mode (Lag &amp; Packet-Loss Protection)</span>
+          <span>{t(lang, 'gamingModeTitle')}</span>
         </h3>
         <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/60 p-3.5">
           <label className="flex cursor-pointer items-center gap-2 font-medium text-[var(--text-primary)]">
@@ -33,13 +35,10 @@ export function SpeedSettingsTab({ settings, onUpdate }: SpeedSettingsTabProps) 
               onChange={(e) => onUpdate({ gamingModeEnabled: e.target.checked })}
               className="h-4 w-4 accent-[var(--accent)]"
             />
-            <span>
-              Automatically balance download bandwidth to prevent lag, jitter, and packet loss
-            </span>
+            <span>{t(lang, 'gamingModeEnable')}</span>
           </label>
           <p className="text-[12px] text-[var(--text-secondary)]">
-            Continuously measures latency while downloading and dynamically adjusts segment
-            concurrency and transfer rate so games, streams, and web browsing stay responsive.
+            {t(lang, 'gamingModeDesc')}
           </p>
 
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -47,13 +46,13 @@ export function SpeedSettingsTab({ settings, onUpdate }: SpeedSettingsTabProps) 
               [
                 {
                   id: 'surfing' as GamingModeProfile,
-                  title: 'Surfing & Streaming (Balanced)',
-                  desc: 'Keeps speeds high (up to 4 segments) while protecting video streams & browsing.',
+                  title: t(lang, 'surfingProfileTitle'),
+                  desc: t(lang, 'surfingProfileDesc'),
                 },
                 {
                   id: 'gaming' as GamingModeProfile,
-                  title: 'Gaming (Low Latency)',
-                  desc: 'Strict ping & jitter guard (max 2 segments, tight upload cap) for zero lag spikes.',
+                  title: t(lang, 'gamingProfileTitle'),
+                  desc: t(lang, 'gamingProfileDesc'),
                 },
               ]
             ).map((prof) => {
@@ -80,25 +79,25 @@ export function SpeedSettingsTab({ settings, onUpdate }: SpeedSettingsTabProps) 
 
       <section className="border-t border-[var(--border-subtle)] pt-4">
         <h3 className="mb-2 text-sm font-semibold text-[var(--text-primary)]">
-          Multi-Download Queue Mode
+          {t(lang, 'multiQueueTitle')}
         </h3>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           {(
             [
               {
                 id: 'parallel' as QueueMode,
-                title: 'Parallel (Default)',
-                desc: 'Run up to your max concurrent downloads simultaneously at full speed.',
+                title: t(lang, 'queueParallelTitle'),
+                desc: t(lang, 'queueParallelDesc'),
               },
               {
                 id: 'sequential' as QueueMode,
-                title: 'Finish → Download Next',
-                desc: 'Download one file at a time; automatically start the next queued file when finished.',
+                title: t(lang, 'queueSequentialTitle'),
+                desc: t(lang, 'queueSequentialDesc'),
               },
               {
                 id: 'parallel-equal' as QueueMode,
-                title: 'Equal Speed Split',
-                desc: 'Run multiple downloads concurrently while dividing bandwidth evenly across active files.',
+                title: t(lang, 'queueEqualTitle'),
+                desc: t(lang, 'queueEqualDesc'),
               },
             ]
           ).map((mode) => {
@@ -124,7 +123,7 @@ export function SpeedSettingsTab({ settings, onUpdate }: SpeedSettingsTabProps) 
 
       <section className="border-t border-[var(--border-subtle)] pt-4">
         <h3 className="mb-2 text-sm font-semibold text-[var(--text-primary)]">
-          Global Speed Limits
+          {t(lang, 'globalSpeedLimitsTitle')}
         </h3>
         <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/60 p-3.5">
           <div>
@@ -135,7 +134,7 @@ export function SpeedSettingsTab({ settings, onUpdate }: SpeedSettingsTabProps) 
                 onChange={(e) => onUpdate({ downloadSpeedLimitEnabled: e.target.checked })}
                 className="h-4 w-4 accent-[var(--accent)]"
               />
-              <span>Cap download speed (unchecked = Unlimited)</span>
+              <span>{t(lang, 'capDownloadSpeed')}</span>
             </label>
             <div className="flex items-center gap-2 pl-6">
               <input
@@ -171,7 +170,7 @@ export function SpeedSettingsTab({ settings, onUpdate }: SpeedSettingsTabProps) 
                 onChange={(e) => onUpdate({ uploadSpeedLimitEnabled: e.target.checked })}
                 className="h-4 w-4 accent-[var(--accent)]"
               />
-              <span>Cap upload speed for torrents (unchecked = Unlimited)</span>
+              <span>{t(lang, 'capUploadSpeed')}</span>
             </label>
             <div className="flex items-center gap-2 pl-6">
               <input
@@ -203,7 +202,7 @@ export function SpeedSettingsTab({ settings, onUpdate }: SpeedSettingsTabProps) 
 
       <section className="border-t border-[var(--border-subtle)] pt-4">
         <h3 className="mb-2 text-sm font-semibold text-[var(--text-primary)]">
-          Concurrency &amp; Connections
+          {t(lang, 'concurrencyTitle')}
         </h3>
         <div className="space-y-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/60 p-3.5">
           <div className="space-y-1.5">
@@ -212,11 +211,11 @@ export function SpeedSettingsTab({ settings, onUpdate }: SpeedSettingsTabProps) 
                 htmlFor="settings-max-concurrent"
                 className="font-medium text-[var(--text-primary)]"
               >
-                Simultaneous downloads
+                {t(lang, 'simultaneousDownloads')}
               </label>
               <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-[11.5px] font-semibold text-[var(--text-primary)]">
                 {settings.queueMode === 'sequential'
-                  ? '1 (Sequential)'
+                  ? t(lang, 'oneSequential')
                   : settings.maxConcurrentDownloads}
               </span>
             </div>
@@ -245,7 +244,7 @@ export function SpeedSettingsTab({ settings, onUpdate }: SpeedSettingsTabProps) 
             </div>
             {settings.queueMode === 'sequential' && (
               <p className="text-[12px] text-[var(--text-muted)]">
-                Sequential mode runs 1 file at a time.
+                {t(lang, 'sequentialHint')}
               </p>
             )}
           </div>
@@ -256,7 +255,7 @@ export function SpeedSettingsTab({ settings, onUpdate }: SpeedSettingsTabProps) 
                 htmlFor="settings-http-threads"
                 className="font-medium text-[var(--text-primary)]"
               >
-                Threads per download
+                {t(lang, 'threadsPerDownload')}
               </label>
               <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-[11.5px] font-semibold text-[var(--text-primary)]">
                 {settings.httpConnections}
@@ -283,10 +282,8 @@ export function SpeedSettingsTab({ settings, onUpdate }: SpeedSettingsTabProps) 
               <span>32</span>
             </div>
             <p className="text-[12px] text-[var(--text-secondary)]">
-              Parallel HTTP connections per file (configured in Settings only).
-              {settings.gamingModeEnabled
-                ? ' Gaming / Surfing Mode is active and dynamically caps active threads to protect latency.'
-                : ''}
+              {t(lang, 'threadsPerDownloadDesc')}
+              {settings.gamingModeEnabled ? t(lang, 'gamingThreadsCapNote') : ''}
             </p>
           </div>
 
@@ -295,7 +292,7 @@ export function SpeedSettingsTab({ settings, onUpdate }: SpeedSettingsTabProps) 
               htmlFor="settings-auto-retries"
               className="text-[var(--text-secondary)]"
             >
-              Auto-retries on network error
+              {t(lang, 'autoRetriesLabel')}
             </label>
             <input
               id="settings-auto-retries"
@@ -320,10 +317,10 @@ export function SpeedSettingsTab({ settings, onUpdate }: SpeedSettingsTabProps) 
                 onChange={(e) => onUpdate({ autoRefreshExpiredLinks: e.target.checked })}
                 className="h-4 w-4 accent-[var(--accent)]"
               />
-              <span>Auto-refresh expired download link after 10s timeout</span>
+              <span>{t(lang, 'autoRefreshExpiredTitle')}</span>
             </label>
             <p className="mt-1 pl-6 text-[12px] text-[var(--text-secondary)]">
-              Re-fetches updated links from the source page and resumes or restarts stopped and queued files after timeouts.
+              {t(lang, 'autoRefreshExpiredDesc')}
             </p>
           </div>
         </div>

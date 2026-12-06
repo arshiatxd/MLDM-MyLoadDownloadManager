@@ -249,7 +249,7 @@ export function SettingsModal({
                   onClick={onUpdateNow}
                   className="mt-0.5 text-left font-mono text-[11px] font-medium text-[var(--accent-text)] hover:underline cursor-pointer"
                 >
-                  v{updateStatus.latestVersion} available
+                  {t(settings.language, 'versionAvailableShort', { ver: updateStatus.latestVersion })}
                 </button>
               )}
             </div>

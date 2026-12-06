@@ -1,12 +1,16 @@
 import { useEffect } from 'react';
 import { ShieldCheck, X } from 'lucide-react';
 
+import { t } from '../../shared/i18n';
+import type { AppLanguage } from '../../shared/types';
+
 interface PrivacyPolicyModalProps {
+  lang: AppLanguage;
   open: boolean;
   onClose: () => void;
 }
 
-export function PrivacyPolicyModal({ open, onClose }: PrivacyPolicyModalProps) {
+export function PrivacyPolicyModal({ lang, open, onClose }: PrivacyPolicyModalProps) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -30,7 +34,7 @@ export function PrivacyPolicyModal({ open, onClose }: PrivacyPolicyModalProps) {
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
             <h2 id="privacy-modal-title" className="text-base font-semibold text-[var(--text-primary)]">
-              MyLoad Privacy Policy
+              {t(lang, 'privacyTitle')}
             </h2>
           </div>
           <button
@@ -46,7 +50,7 @@ export function PrivacyPolicyModal({ open, onClose }: PrivacyPolicyModalProps) {
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
           <section>
             <h3 className="mb-1 text-sm font-semibold text-[var(--text-primary)]">
-              1. Local-First &amp; Zero Telemetry
+              {t(lang, 'privacyS1Title')}
             </h3>
             <p>
               MyLoad operates strictly on your computer. It does not collect analytics, crash telemetry,
@@ -59,7 +63,7 @@ export function PrivacyPolicyModal({ open, onClose }: PrivacyPolicyModalProps) {
 
           <section>
             <h3 className="mb-1 text-sm font-semibold text-[var(--text-primary)]">
-              2. Data Stored Locally
+              {t(lang, 'privacyS2Title')}
             </h3>
             <p>
               Download queue metadata, custom themes, application settings, and diagnostic logs are saved
@@ -70,7 +74,7 @@ export function PrivacyPolicyModal({ open, onClose }: PrivacyPolicyModalProps) {
 
           <section>
             <h3 className="mb-1 text-sm font-semibold text-[var(--text-primary)]">
-              3. Browser Extension &amp; Session Cookies
+              {t(lang, 'privacyS3Title')}
             </h3>
             <p>
               When you enable the optional browser extension, it communicates exclusively with MyLoad over
@@ -85,7 +89,7 @@ export function PrivacyPolicyModal({ open, onClose }: PrivacyPolicyModalProps) {
 
           <section>
             <h3 className="mb-1 text-sm font-semibold text-[var(--text-primary)]">
-              4. Clipboard &amp; Network Probes
+              {t(lang, 'privacyS4Title')}
             </h3>
             <p>
               Clipboard Link Recognition inspects clipboard text strictly locally in memory (when enabled
@@ -101,7 +105,7 @@ export function PrivacyPolicyModal({ open, onClose }: PrivacyPolicyModalProps) {
 
           <section>
             <h3 className="mb-1 text-sm font-semibold text-[var(--text-primary)]">
-              5. BitTorrent Peer Connections
+              {t(lang, 'privacyS5Title')}
             </h3>
             <p>
               BitTorrent downloads communicate directly with public trackers, DHT nodes, and swarm peers as
@@ -112,7 +116,7 @@ export function PrivacyPolicyModal({ open, onClose }: PrivacyPolicyModalProps) {
 
           <section>
             <h3 className="mb-1 text-sm font-semibold text-[var(--text-primary)]">
-              6. Multi-Part Scanning &amp; Log Redaction
+              {t(lang, 'privacyS6Title')}
             </h3>
             <p>
               When Multi-Part File Detection is enabled in Settings, MyLoad only scans sequential
@@ -131,7 +135,7 @@ export function PrivacyPolicyModal({ open, onClose }: PrivacyPolicyModalProps) {
             onClick={onClose}
             className="h-9 rounded-xl bg-[var(--accent)] px-5 text-[13px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] cursor-pointer"
           >
-            Close
+            {t(lang, 'close')}
           </button>
         </div>
       </div>

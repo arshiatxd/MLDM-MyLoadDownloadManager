@@ -3,6 +3,7 @@ import {
   DEFAULT_DARK_CUSTOM_COLORS,
   DEFAULT_LIGHT_CUSTOM_COLORS,
 } from '../../../shared/constants';
+import { t, type TranslationKey } from '../../../shared/i18n';
 import type {
   AppSettings,
   CustomTheme,
@@ -14,14 +15,14 @@ import { RgbColorWheel } from '../RgbColorWheel';
 
 export type ThemeSectionKey = keyof CustomThemeColors;
 
-const THEME_SECTIONS: Array<{ key: ThemeSectionKey; label: string }> = [
-  { key: 'bgCanvas', label: 'Background' },
-  { key: 'bgSurface', label: 'Panels & Cards' },
-  { key: 'bgElevated', label: 'Controls & Inputs' },
-  { key: 'accent', label: 'Buttons & Accent' },
-  { key: 'textPrimary', label: 'Primary Text' },
-  { key: 'textSecondary', label: 'Secondary Text' },
-  { key: 'borderSubtle', label: 'Borders' },
+const THEME_SECTIONS: Array<{ key: ThemeSectionKey; labelKey: TranslationKey }> = [
+  { key: 'bgCanvas', labelKey: 'themeBgCanvas' },
+  { key: 'bgSurface', labelKey: 'themeBgSurface' },
+  { key: 'bgElevated', labelKey: 'themeBgElevated' },
+  { key: 'accent', labelKey: 'themeAccent' },
+  { key: 'textPrimary', labelKey: 'themeTextPrimary' },
+  { key: 'textSecondary', labelKey: 'themeTextSecondary' },
+  { key: 'borderSubtle', labelKey: 'themeBorderSubtle' },
 ];
 
 interface AppearanceSettingsTabProps {
@@ -59,25 +60,27 @@ export function AppearanceSettingsTab({
   onUpdate,
   onPreviewCustomColors,
 }: AppearanceSettingsTabProps) {
+  const lang = settings.language;
+  const activeSection = THEME_SECTIONS.find((s) => s.key === selectedSection);
   return (
     <div className="space-y-5">
       <section>
-        <h3 className="mb-2 text-sm font-semibold text-[var(--text-primary)]">Theme Mode</h3>
+        <h3 className="mb-2 text-sm font-semibold text-[var(--text-primary)]">{t(lang, 'themeModeTitle')}</h3>
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
           {(
             [
-              { id: 'dark', label: 'Dark mode', desc: 'Low-glare dark workspace' },
-              { id: 'light', label: 'Light mode', desc: 'Clean bright workspace' },
-              { id: 'system', label: 'System', desc: 'Follows Windows theme' },
+              { id: 'dark', label: t(lang, 'themeDark'), desc: t(lang, 'themeDarkDesc') },
+              { id: 'light', label: t(lang, 'themeLight'), desc: t(lang, 'themeLightDesc') },
+              { id: 'system', label: t(lang, 'themeSystem'), desc: t(lang, 'themeSystemDesc') },
               {
                 id: 'high-contrast',
-                label: 'High Contrast',
-                desc: 'Maximum contrast & focus rings',
+                label: t(lang, 'themeHighContrast'),
+                desc: t(lang, 'themeHighContrastDesc'),
               },
               {
                 id: 'custom',
-                label: 'Custom',
-                desc: 'Build & save RGB themes',
+                label: t(lang, 'themeCustom'),
+                desc: t(lang, 'themeCustomDesc'),
               },
             ] as Array<{ id: ThemeMode; label: string; desc: string }>
           ).map((opt) => {
@@ -113,7 +116,7 @@ export function AppearanceSettingsTab({
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
           <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
             <Palette className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
-            <span>Custom RGB Theme Builder</span>
+            <span>{t(lang, 'customRgbBuilderTitle')}</span>
           </h3>
           <div className="flex items-center gap-1.5 text-[12px]">
             <button
@@ -121,14 +124,14 @@ export function AppearanceSettingsTab({
               onClick={() => onReplaceDraftColors({ ...DEFAULT_DARK_CUSTOM_COLORS })}
               className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
             >
-              Start from Dark mode
+              {t(lang, 'startFromDark')}
             </button>
             <button
               type="button"
               onClick={() => onReplaceDraftColors({ ...DEFAULT_LIGHT_CUSTOM_COLORS })}
               className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
             >
-              Start from Light mode
+              {t(lang, 'startFromLight')}
             </button>
           </div>
         </div>
@@ -136,7 +139,7 @@ export function AppearanceSettingsTab({
         <div className="space-y-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/60 p-3.5">
           <div>
             <div className="mb-1.5 text-[12px] font-medium text-[var(--text-secondary)]">
-              1. Select app section to customize
+              {t(lang, 'stepSelectSection')}
             </div>
             <div className="flex flex-wrap gap-1.5">
               {THEME_SECTIONS.map((sec) => {
@@ -157,7 +160,7 @@ export function AppearanceSettingsTab({
                       style={{ backgroundColor: draftColors[sec.key] }}
                       aria-hidden="true"
                     />
-                    <span>{sec.label}</span>
+                    <span>{t(lang, sec.labelKey)}</span>
                   </button>
                 );
               })}
@@ -166,9 +169,9 @@ export function AppearanceSettingsTab({
 
           <div>
             <div className="mb-2 text-[12px] font-medium text-[var(--text-secondary)]">
-              2. Pick color on RGB wheel for{' '}
+              {t(lang, 'stepPickColor')}{' '}
               <strong className="text-[var(--text-primary)]">
-                {THEME_SECTIONS.find((s) => s.key === selectedSection)?.label}
+                {activeSection ? t(lang, activeSection.labelKey) : ''}
               </strong>
             </div>
             <RgbColorWheel color={draftColors[selectedSection]} onChange={onDraftColorChange} />
@@ -179,8 +182,8 @@ export function AppearanceSettingsTab({
               type="text"
               value={themeNameDraft}
               onChange={(e) => onThemeNameDraftChange(e.target.value)}
-              placeholder="Theme name..."
-              aria-label="Custom theme name"
+              placeholder={t(lang, 'themeNamePlaceholder')}
+              aria-label={t(lang, 'themeNamePlaceholder')}
               className="ml-input h-9 min-w-[160px] flex-1 bg-[var(--bg-surface)]"
             />
             <button
@@ -189,7 +192,7 @@ export function AppearanceSettingsTab({
               className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-[13px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] cursor-pointer"
             >
               <Save className="h-4 w-4" aria-hidden="true" />
-              <span>{editingThemeId ? 'Update & Apply' : 'Save & Apply'}</span>
+              <span>{editingThemeId ? t(lang, 'updateAndApply') : t(lang, 'saveAndApply')}</span>
             </button>
             {editingThemeId && (
               <button
@@ -197,7 +200,7 @@ export function AppearanceSettingsTab({
                 onClick={onStartNewCustomTheme}
                 className="h-9 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[12.5px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
               >
-                Save as New
+                {t(lang, 'saveAsNew')}
               </button>
             )}
           </div>
@@ -205,7 +208,7 @@ export function AppearanceSettingsTab({
           {settings.customThemes.length > 0 && (
             <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-3">
               <div className="text-[12px] font-medium text-[var(--text-secondary)]">
-                Saved Custom Themes
+                {t(lang, 'savedCustomThemes')}
               </div>
               <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                 {settings.customThemes.map((theme) => {
@@ -259,23 +262,27 @@ export function AppearanceSettingsTab({
       </section>
 
       <section className="border-t border-[var(--border-subtle)] pt-4">
-        <h3 className="mb-2 text-sm font-semibold text-[var(--text-primary)]">Accessibility</h3>
+        <h3 className="mb-2 text-sm font-semibold text-[var(--text-primary)]">{t(lang, 'accessibilityTitle')}</h3>
         <div className="space-y-3">
           <div>
-            <label className="mb-1 block text-[var(--text-secondary)]">UI Text Size</label>
+            <label className="mb-1 block text-[var(--text-secondary)]">{t(lang, 'uiTextSizeLabel')}</label>
             <div className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5">
               {(['compact', 'default', 'large'] as FontScale[]).map((scale) => (
                 <button
                   key={scale}
                   type="button"
                   onClick={() => onUpdate({ fontScale: scale })}
-                  className={`rounded-lg px-3.5 py-1.5 text-[13px] font-medium capitalize cursor-pointer ${
+                  className={`rounded-lg px-3.5 py-1.5 text-[13px] font-medium cursor-pointer ${
                     settings.fontScale === scale
                       ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  {scale}
+                  {scale === 'compact'
+                    ? t(lang, 'scaleCompact')
+                    : scale === 'large'
+                      ? t(lang, 'scaleLarge')
+                      : t(lang, 'scaleDefault')}
                 </button>
               ))}
             </div>
@@ -288,7 +295,7 @@ export function AppearanceSettingsTab({
               onChange={(e) => onUpdate({ reducedMotion: e.target.checked })}
               className="h-4 w-4 accent-[var(--accent)]"
             />
-            <span>Reduce UI motion and transitions</span>
+            <span>{t(lang, 'reduceMotionLabel')}</span>
           </label>
         </div>
       </section>

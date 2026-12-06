@@ -4,7 +4,8 @@ import {
   formatTimestampToTimeInput,
   getDefaultScheduleTimeString,
 } from '../../shared/constants';
-import type { DownloadItem, DownloadSchedule } from '../../shared/types';
+import { t } from '../../shared/i18n';
+import type { AppLanguage, DownloadItem, DownloadSchedule } from '../../shared/types';
 import {
   ScheduleControlsCard,
   type ScheduleControlsValue,
@@ -13,12 +14,14 @@ import {
 } from './ScheduleControlsCard';
 
 interface ScheduleDownloadModalProps {
+  lang: AppLanguage;
   item: DownloadItem | null;
   onClose: () => void;
   onSave: (id: string, schedule: DownloadSchedule | null) => Promise<void>;
 }
 
 export function ScheduleDownloadModal({
+  lang,
   item,
   onClose,
   onSave,
@@ -92,7 +95,7 @@ export function ScheduleDownloadModal({
           <div className="flex items-center gap-2">
             <Clock className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
             <h2 id="schedule-modal-title" className="text-base font-semibold text-[var(--text-primary)]">
-              Schedule Download
+              {t(lang, 'scheduleDownloadTitle')}
             </h2>
           </div>
           <button
@@ -110,7 +113,7 @@ export function ScheduleDownloadModal({
             {item.name}
           </div>
 
-          <ScheduleControlsCard value={value} onChange={setValue} />
+          <ScheduleControlsCard lang={lang} value={value} onChange={setValue} />
         </div>
 
         <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 px-5 py-3">
@@ -122,7 +125,7 @@ export function ScheduleDownloadModal({
                 onClick={() => void handleClear()}
                 className="h-9 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 text-xs font-medium text-[var(--danger)] hover:bg-[var(--danger-soft)] disabled:opacity-45 cursor-pointer"
               >
-                Clear schedule
+                {t(lang, 'clearSchedule')}
               </button>
             )}
           </div>
@@ -133,7 +136,7 @@ export function ScheduleDownloadModal({
               onClick={onClose}
               className="h-9 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
             >
-              Cancel
+              {t(lang, 'cancel')}
             </button>
             <button
               type="button"
@@ -141,7 +144,7 @@ export function ScheduleDownloadModal({
               onClick={() => void handleSave()}
               className="h-9 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-45 cursor-pointer"
             >
-              {saving ? 'Saving...' : 'Save schedule'}
+              {saving ? t(lang, 'savingLabel') : t(lang, 'saveSchedule')}
             </button>
           </div>
         </div>

@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react';
 import { ChevronDown, FileCheck2, Layers, ScrollText, Shield } from 'lucide-react';
 import { formatBytes, formatEta, formatSpeed } from '../../shared/constants';
-import type { DownloadItem, LogEntry } from '../../shared/types';
+import type { AppLanguage, DownloadItem, LogEntry } from '../../shared/types';
+import { t } from '../../shared/i18n';
 import { TorrentFileTree } from './TorrentFileTree';
 
 interface InspectorPanelProps {
+  lang: AppLanguage;
   item: DownloadItem;
   logs: LogEntry[];
   onClose: () => void;
@@ -14,6 +16,7 @@ interface InspectorPanelProps {
 type InspectorTab = 'overview' | 'files' | 'log';
 
 export function InspectorPanel({
+  lang,
   item,
   logs,
   onClose,
@@ -115,7 +118,7 @@ export function InspectorPanel({
               }`}
             >
               <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{item.kind === 'http' ? 'Overview & Segments' : 'Torrent Overview'}</span>
+              <span>{item.kind === 'http' ? t(lang, 'overviewAndSegments') : t(lang, 'torrentOverview')}</span>
             </button>
 
             {item.kind === 'torrent' && (
@@ -131,7 +134,7 @@ export function InspectorPanel({
                 }`}
               >
                 <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Files ({torrentFiles.length})</span>
+                <span>{t(lang, 'filesCount', { count: torrentFiles.length })}</span>
               </button>
             )}
 
@@ -147,7 +150,7 @@ export function InspectorPanel({
               }`}
             >
               <ScrollText className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Log ({itemLogs.length})</span>
+              <span>{t(lang, 'logCount', { count: itemLogs.length })}</span>
             </button>
           </div>
 
@@ -156,11 +159,11 @@ export function InspectorPanel({
           </span>
           {item.kind === 'torrent' && item.torrent?.anonymousMode && (
             <span
-              title="Torrent Anonymous Mode active"
+              title={t(lang, 'anonymousBadge')}
               className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--success-soft)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--success)]"
             >
               <Shield className="h-3 w-3" aria-hidden="true" />
-              <span>Anonymous</span>
+              <span>{t(lang, 'anonymousBadge')}</span>
             </span>
           )}
         </div>
@@ -185,7 +188,7 @@ export function InspectorPanel({
             <div className="grid grid-cols-2 gap-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-2.5 sm:grid-cols-4">
               <div>
                 <div className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                  Save path
+                  {t(lang, 'savePathLabel')}
                 </div>
                 <div className="truncate font-medium text-[var(--text-primary)]" title={item.filePath}>
                   {item.filePath}
@@ -193,7 +196,7 @@ export function InspectorPanel({
               </div>
               <div>
                 <div className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                  Source URL
+                  {t(lang, 'sourceUrlLabel')}
                 </div>
                 <div className="truncate text-[var(--text-secondary)]" title={item.source}>
                   {item.source}
@@ -201,15 +204,15 @@ export function InspectorPanel({
               </div>
               <div>
                 <div className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                  Resume capability
+                  {t(lang, 'resumeCapabilityLabel')}
                 </div>
                 <div className="font-medium text-[var(--text-primary)]">
-                  {item.resumeSupported ? 'Yes (Range supported)' : 'No'}
+                  {item.resumeSupported ? t(lang, 'resumeYes') : t(lang, 'resumeNo')}
                 </div>
               </div>
               <div>
                 <div className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                  Speed &amp; ETA
+                  {t(lang, 'speedAndEtaLabel')}
                 </div>
                 <div className="font-medium text-[var(--text-primary)]">
                   {formatSpeed(item.downloadSpeed)} · {formatEta(item.etaSeconds)}
@@ -220,7 +223,7 @@ export function InspectorPanel({
             <div>
               <div className="mb-1.5 flex items-center justify-between text-[12px] font-semibold text-[var(--text-secondary)]">
                 <span>
-                  Multi-Segment Connections ({item.segments.length || 1})
+                  {t(lang, 'multiSegmentConnections', { count: item.segments.length || 1 })}
                 </span>
                 <span className="font-normal text-[var(--text-muted)]">
                   {formatBytes(item.downloadedBytes)} / {formatBytes(item.totalBytes)}
@@ -229,7 +232,7 @@ export function InspectorPanel({
 
               {item.segments.length === 0 ? (
                 <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 px-3 py-2 text-[var(--text-secondary)]">
-                  Segments will appear once connection starts.
+                  {t(lang, 'segmentsAppearHint')}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -294,31 +297,31 @@ export function InspectorPanel({
           <div className="flex flex-col gap-3">
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
               <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-2.5">
-                <div className="text-[11px] uppercase text-[var(--text-muted)]">Peers</div>
+                <div className="text-[11px] uppercase text-[var(--text-muted)]">{t(lang, 'peersLabel')}</div>
                 <div className="text-sm font-semibold text-[var(--text-primary)]">
                   {item.torrent?.peers ?? 0}
                 </div>
               </div>
               <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-2.5">
-                <div className="text-[11px] uppercase text-[var(--text-muted)]">Seeds</div>
+                <div className="text-[11px] uppercase text-[var(--text-muted)]">{t(lang, 'seedsLabel')}</div>
                 <div className="text-sm font-semibold text-[var(--text-primary)]">
                   {item.torrent?.seeds ?? 0}
                 </div>
               </div>
               <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-2.5">
-                <div className="text-[11px] uppercase text-[var(--text-muted)]">Uploaded</div>
+                <div className="text-[11px] uppercase text-[var(--text-muted)]">{t(lang, 'uploadedLabel')}</div>
                 <div className="text-sm font-semibold text-[var(--text-primary)]">
                   {formatBytes(item.uploadedBytes)}
                 </div>
               </div>
               <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-2.5">
-                <div className="text-[11px] uppercase text-[var(--text-muted)]">Ratio</div>
+                <div className="text-[11px] uppercase text-[var(--text-muted)]">{t(lang, 'ratioLabel')}</div>
                 <div className="text-sm font-semibold text-[var(--text-primary)]">
                   {item.torrent?.ratio ?? 0}
                 </div>
               </div>
               <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-2.5">
-                <div className="text-[11px] uppercase text-[var(--text-muted)]">InfoHash</div>
+                <div className="text-[11px] uppercase text-[var(--text-muted)]">{t(lang, 'infoHashLabel')}</div>
                 <div
                   className="truncate font-mono text-[12px] text-[var(--text-secondary)]"
                   title={item.torrent?.infoHash}
@@ -330,7 +333,7 @@ export function InspectorPanel({
 
             <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-2.5">
               <div className="mb-1 text-[11px] font-semibold uppercase text-[var(--text-muted)]">
-                Trackers ({item.torrent?.trackers.length ?? 0})
+                {t(lang, 'trackersCount', { count: item.torrent?.trackers.length ?? 0 })}
               </div>
               {item.torrent?.trackers.length ? (
                 <div className="flex flex-wrap gap-1.5">
@@ -344,7 +347,7 @@ export function InspectorPanel({
                   ))}
                 </div>
               ) : (
-                <span className="text-[var(--text-muted)]">Using DHT / PEX peer discovery</span>
+                <span className="text-[var(--text-muted)]">{t(lang, 'dhtPexDiscovery')}</span>
               )}
             </div>
           </div>
@@ -354,7 +357,7 @@ export function InspectorPanel({
           <div className="space-y-1.5">
             {torrentFiles.length === 0 ? (
               <div className="py-4 text-center text-[var(--text-secondary)]">
-                Waiting for torrent metadata from peers...
+                {t(lang, 'waitingTorrentMetadata')}
               </div>
             ) : (
               <TorrentFileTree
@@ -371,7 +374,7 @@ export function InspectorPanel({
           <div className="space-y-1 font-mono text-[12px]">
             {itemLogs.length === 0 ? (
               <div className="py-4 text-center font-sans text-[13px] text-[var(--text-muted)]">
-                No log entries recorded for this download yet.
+                {t(lang, 'noDownloadLogs')}
               </div>
             ) : (
               itemLogs.map((entry) => (

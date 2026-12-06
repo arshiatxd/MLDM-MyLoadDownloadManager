@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, Download, Search, Trash2, X } from 'lucide-react';
-import type { LogEntry, LogLevel } from '../../shared/types';
+import type { AppLanguage, LogEntry, LogLevel } from '../../shared/types';
+import { t } from '../../shared/i18n';
 
 interface LogsDrawerProps {
+  lang: AppLanguage;
   open: boolean;
   logs: LogEntry[];
   onClose: () => void;
@@ -11,6 +13,7 @@ interface LogsDrawerProps {
 }
 
 export function LogsDrawer({
+  lang,
   open,
   logs,
   onClose,
@@ -77,7 +80,7 @@ export function LogsDrawer({
         <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3">
           <div className="flex items-center gap-2">
             <h2 id="logs-drawer-title" className="text-base font-semibold text-[var(--text-primary)]">
-              Activity &amp; Diagnostic Logs
+              {t(lang, 'activityDiagnosticLogs')}
             </h2>
             <span className="rounded-full bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[12px] text-[var(--text-secondary)]">
               {filtered.length}
@@ -106,7 +109,13 @@ export function LogsDrawer({
                     : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {lvl === 'warn' ? 'Warning' : lvl}
+                {lvl === 'all'
+                  ? t(lang, 'filterAll')
+                  : lvl === 'info'
+                    ? t(lang, 'filterInfo')
+                    : lvl === 'warn'
+                      ? t(lang, 'filterWarn')
+                      : t(lang, 'filterError')}
               </button>
             ))}
           </div>
@@ -121,7 +130,7 @@ export function LogsDrawer({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Filter logs..."
+                placeholder={t(lang, 'filterLogsPlaceholder')}
                 aria-label="Filter log messages"
                 className="h-8 w-44 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-7 pr-2 text-[12.5px] text-[var(--text-primary)]"
               />
@@ -131,30 +140,30 @@ export function LogsDrawer({
               type="button"
               onClick={() => void handleCopy()}
               className="inline-flex h-7 items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-xs text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
-              title="Copy visible logs"
+              title={t(lang, 'copyBtn')}
             >
               <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{copied ? 'Copied' : 'Copy'}</span>
+              <span>{copied ? t(lang, 'copiedBtn') : t(lang, 'copyBtn')}</span>
             </button>
 
             <button
               type="button"
               onClick={onExport}
               className="inline-flex h-7 items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-xs text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
-              title="Export logs to .log file"
+              title={t(lang, 'exportBtn')}
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Export</span>
+              <span>{t(lang, 'exportBtn')}</span>
             </button>
 
             <button
               type="button"
               onClick={onClear}
               className="inline-flex h-7 items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-xs text-[var(--danger)] hover:bg-[var(--danger-soft)]"
-              title="Clear all logs"
+              title={t(lang, 'clearBtn')}
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Clear</span>
+              <span>{t(lang, 'clearBtn')}</span>
             </button>
           </div>
         </div>
@@ -162,7 +171,7 @@ export function LogsDrawer({
         <div className="min-h-0 flex-1 overflow-auto p-3 font-mono text-[11px]">
           {filtered.length === 0 ? (
             <div className="py-12 text-center font-sans text-xs text-[var(--text-muted)]">
-              No matching log entries.
+              {t(lang, 'noMatchingLogs')}
             </div>
           ) : (
             <div className="space-y-1">

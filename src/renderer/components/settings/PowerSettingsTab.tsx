@@ -1,10 +1,9 @@
 import { POWER_ACTION_LABELS } from '../../../shared/constants';
+import { t, tPowerAction } from '../../../shared/i18n';
 import type { AppSettings, PowerAction } from '../../../shared/types';
 import { CustomSelect } from '../CustomSelect';
 
-const POWER_ACTION_OPTIONS: Array<{ value: PowerAction; label: string }> = (
-  Object.keys(POWER_ACTION_LABELS) as PowerAction[]
-).map((k) => ({ value: k, label: POWER_ACTION_LABELS[k] }));
+const POWER_ACTION_KEYS = Object.keys(POWER_ACTION_LABELS) as PowerAction[];
 
 interface PowerSettingsTabProps {
   settings: AppSettings;
@@ -12,11 +11,17 @@ interface PowerSettingsTabProps {
 }
 
 export function PowerSettingsTab({ settings, onUpdate }: PowerSettingsTabProps) {
+  const lang = settings.language;
+  const powerActionOptions = POWER_ACTION_KEYS.map((k) => ({
+    value: k,
+    label: tPowerAction(lang, k),
+  }));
+
   return (
     <div className="space-y-5">
       <section>
         <h3 className="mb-2 text-sm font-semibold text-[var(--text-primary)]">
-          Sleep &amp; Auto-Shutdown
+          {t(lang, 'sleepAutoShutdownTitle')}
         </h3>
         <div className="space-y-3">
           <label className="flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
@@ -26,18 +31,18 @@ export function PowerSettingsTab({ settings, onUpdate }: PowerSettingsTabProps) 
               onChange={(e) => onUpdate({ preventSleepDuringDownload: e.target.checked })}
               className="h-4 w-4 accent-[var(--accent)]"
             />
-            <span>Prevent computer sleep while downloads are active</span>
+            <span>{t(lang, 'preventSleepLabel')}</span>
           </label>
 
           <div>
             <label className="mb-1 block text-[var(--text-secondary)]">
-              When all downloads finish (60s cancelable countdown; auto-resets to Off)
+              {t(lang, 'whenDownloadsFinishLabel')}
             </label>
             <CustomSelect
               value={settings.autoPowerAction}
-              options={POWER_ACTION_OPTIONS}
+              options={powerActionOptions}
               onChange={(v) => onUpdate({ autoPowerAction: v })}
-              ariaLabel="Auto power action when downloads finish"
+              ariaLabel={t(lang, 'whenDownloadsFinishLabel')}
               className="w-full max-w-xs"
             />
           </div>
@@ -46,7 +51,7 @@ export function PowerSettingsTab({ settings, onUpdate }: PowerSettingsTabProps) 
 
       <section className="border-t border-[var(--border-subtle)] pt-4">
         <h3 className="mb-2 text-sm font-semibold text-[var(--text-primary)]">
-          App Lifecycle &amp; Updates
+          {t(lang, 'appLifecycleTitle')}
         </h3>
         <div className="space-y-2.5">
           <div>
@@ -57,10 +62,10 @@ export function PowerSettingsTab({ settings, onUpdate }: PowerSettingsTabProps) 
                 onChange={(e) => onUpdate({ startOnStartup: e.target.checked })}
                 className="h-4 w-4 accent-[var(--accent)]"
               />
-              <span>Start MyLoad automatically when Windows starts</span>
+              <span>{t(lang, 'startOnStartupLabel')}</span>
             </label>
             <p className="mt-0.5 pl-6 text-[12px] text-[var(--text-secondary)]">
-              Enabled automatically on install. Starts quietly in the background when tray minimization is active.
+              {t(lang, 'startOnStartupDesc')}
             </p>
           </div>
 
@@ -71,7 +76,7 @@ export function PowerSettingsTab({ settings, onUpdate }: PowerSettingsTabProps) 
               onChange={(e) => onUpdate({ minimizeToTray: e.target.checked })}
               className="h-4 w-4 accent-[var(--accent)]"
             />
-            <span>Minimize to Windows system tray on close</span>
+            <span>{t(lang, 'minimizeToTrayLabel')}</span>
           </label>
 
           <label className="flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
@@ -81,7 +86,7 @@ export function PowerSettingsTab({ settings, onUpdate }: PowerSettingsTabProps) 
               onChange={(e) => onUpdate({ autoResumeOnStart: e.target.checked })}
               className="h-4 w-4 accent-[var(--accent)]"
             />
-            <span>Auto-resume incomplete downloads when MyLoad launches</span>
+            <span>{t(lang, 'autoResumeOnStartLabel')}</span>
           </label>
 
           <label className="flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
@@ -91,7 +96,7 @@ export function PowerSettingsTab({ settings, onUpdate }: PowerSettingsTabProps) 
               onChange={(e) => onUpdate({ autoCheckUpdates: e.target.checked })}
               className="h-4 w-4 accent-[var(--accent)]"
             />
-            <span>Check GitHub for new MyLoad versions automatically</span>
+            <span>{t(lang, 'autoCheckUpdatesLabel')}</span>
           </label>
 
           <label className="flex cursor-pointer items-center gap-2 pl-6 text-[var(--text-primary)]">
@@ -102,7 +107,7 @@ export function PowerSettingsTab({ settings, onUpdate }: PowerSettingsTabProps) 
               onChange={(e) => onUpdate({ hideUpdatePrompt: !e.target.checked })}
               className="h-4 w-4 accent-[var(--accent)]"
             />
-            <span>Show update reminder popup on launch when a newer version is available</span>
+            <span>{t(lang, 'showUpdateReminderLabel')}</span>
           </label>
         </div>
       </section>

@@ -8,7 +8,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { formatBytes } from '../../shared/constants';
-import { tQueueMode } from '../../shared/i18n';
+import { t, tQueueMode } from '../../shared/i18n';
 import {
   cycleDownloadPriority,
   getPriorityRank,
@@ -33,11 +33,13 @@ export function buildQueueModeOptions(lang: AppLanguage): CustomSelectOption<Que
 }
 
 export function SimultaneousDownloadsSlider({
+  lang = 'en',
   id,
   queueMode,
   value,
   onChange,
 }: {
+  lang?: AppLanguage;
   id: string;
   queueMode: QueueMode;
   value: number;
@@ -48,10 +50,10 @@ export function SimultaneousDownloadsSlider({
     <div className="space-y-1 pt-0.5">
       <div className="flex items-center justify-between gap-2">
         <label htmlFor={id} className="text-[var(--text-secondary)]">
-          Simultaneous downloads
+          {t(lang, 'simultaneousDownloads')}
         </label>
         <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--text-primary)]">
-          {isSequential ? '1 (Sequential)' : value}
+          {isSequential ? t(lang, 'oneSequential') : value}
         </span>
       </div>
       <input
@@ -63,7 +65,7 @@ export function SimultaneousDownloadsSlider({
         disabled={isSequential}
         value={isSequential ? 1 : value}
         onChange={(e) => onChange(Number(e.target.value))}
-        aria-label="Simultaneous downloads"
+        aria-label={t(lang, 'simultaneousDownloads')}
         className="w-full cursor-pointer accent-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45"
       />
       <div className="flex justify-between font-mono text-[10px] text-[var(--text-muted)]">
@@ -85,10 +87,10 @@ function priorityButtonClass(priority: DownloadPriority): string {
   return 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]';
 }
 
-function priorityLabel(priority: DownloadPriority): string {
-  if (priority === 'high') return 'High';
-  if (priority === 'low') return 'Low';
-  return 'Normal';
+function priorityLabel(priority: DownloadPriority, lang: AppLanguage): string {
+  if (priority === 'high') return t(lang, 'priorityHigh');
+  if (priority === 'low') return t(lang, 'priorityLow');
+  return t(lang, 'priorityNormal');
 }
 
 interface MultiPartPromptCardProps {
@@ -141,7 +143,7 @@ export function MultiPartPromptCard({
     return (
       <div className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 px-3 py-2 text-xs text-[var(--text-secondary)]">
         <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-text)]" />
-        <span>Scanning for related file parts...</span>
+        <span>{t(lang, 'scanningMultiParts')}</span>
       </div>
     );
   }
@@ -176,12 +178,12 @@ export function MultiPartPromptCard({
         <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
           <Layers className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
           <span>
-            Found {partsList.length} parts for &ldquo;{scanResult.baseName}&rdquo;
+            {t(lang, 'foundPartsTitle', { count: partsList.length, name: scanResult.baseName })}
           </span>
         </div>
         {knownSizes > 0 && (
           <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-            Selected: {formatBytes(knownSizes)}
+            {t(lang, 'selectedSizeLabel', { size: formatBytes(knownSizes) })}
           </span>
         )}
       </div>
@@ -195,7 +197,7 @@ export function MultiPartPromptCard({
             onChange={() => onDownloadAllPartsChange(true)}
             className="accent-[var(--accent)]"
           />
-          <span>Download all selected parts ({selectedPartUrls.length})</span>
+          <span>{t(lang, 'downloadAllSelectedParts', { count: selectedPartUrls.length })}</span>
         </label>
         <label className="inline-flex cursor-pointer items-center gap-1.5">
           <input
@@ -205,7 +207,7 @@ export function MultiPartPromptCard({
             onChange={() => onDownloadAllPartsChange(false)}
             className="accent-[var(--accent)]"
           />
-          <span>Only download this part</span>
+          <span>{t(lang, 'onlyDownloadThisPart')}</span>
         </label>
       </div>
 
@@ -213,7 +215,7 @@ export function MultiPartPromptCard({
         <>
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <span className="text-[var(--text-secondary)]">
-              Order &amp; priority (drag or use arrows)
+              {t(lang, 'orderAndPriority')}
             </span>
             <div className="flex flex-wrap items-center gap-2">
               {hasCustomPriority && (
@@ -230,7 +232,7 @@ export function MultiPartPromptCard({
                   }
                   className="text-[var(--accent-text)] hover:underline cursor-pointer"
                 >
-                  Sort by priority
+                  {t(lang, 'sortByPriority')}
                 </button>
               )}
               {onResetOrder && (hasCustomOrder || hasCustomPriority) && (
@@ -248,14 +250,14 @@ export function MultiPartPromptCard({
                 onClick={() => onSelectedPartUrlsChange(partsList.map((p) => p.url))}
                 className="text-[var(--accent-text)] hover:underline cursor-pointer"
               >
-                Select all
+                {t(lang, 'selectAll')}
               </button>
               <button
                 type="button"
                 onClick={() => onSelectedPartUrlsChange([])}
                 className="text-[var(--text-secondary)] hover:underline cursor-pointer"
               >
-                None
+                {t(lang, 'noneLabel')}
               </button>
             </div>
           </div>
@@ -347,11 +349,11 @@ export function MultiPartPromptCard({
                     onClick={() =>
                       onPartPriorityChange(part.url, cycleDownloadPriority(priority))
                     }
-                    title={`Priority: ${priorityLabel(priority)} (click to change)`}
-                    aria-label={`Priority for ${part.fileName}: ${priorityLabel(priority)}`}
+                    title={`${t(lang, 'priorityLabel')}: ${priorityLabel(priority, lang)}`}
+                    aria-label={`${t(lang, 'priorityLabel')} ${part.fileName}: ${priorityLabel(priority, lang)}`}
                     className={`shrink-0 cursor-pointer rounded-md border px-1.5 py-0.5 text-[10.5px] transition-colors ${priorityButtonClass(priority)}`}
                   >
-                    {priorityLabel(priority)}
+                    {priorityLabel(priority, lang)}
                   </button>
 
                   <div className="flex shrink-0 items-center gap-0.5">
@@ -382,7 +384,7 @@ export function MultiPartPromptCard({
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[var(--text-secondary)]">Queue mode</span>
+            <span className="text-[var(--text-secondary)]">{t(lang, 'queueModeLabel')}</span>
             <CustomSelect
               size="sm"
               value={queueMode}
@@ -395,6 +397,7 @@ export function MultiPartPromptCard({
           </div>
 
           <SimultaneousDownloadsSlider
+            lang={lang}
             id="multipart-max-concurrent"
             queueMode={queueMode}
             value={maxConcurrentDownloads}

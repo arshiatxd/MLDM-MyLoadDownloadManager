@@ -4,7 +4,8 @@ import {
   getDefaultScheduleTimeString,
   resolveScheduledTimestamp,
 } from '../../shared/constants';
-import type { DownloadSchedule } from '../../shared/types';
+import { t } from '../../shared/i18n';
+import type { AppLanguage, DownloadSchedule } from '../../shared/types';
 
 export interface ScheduleControlsValue {
   startMode: 'now' | 'specific';
@@ -41,12 +42,14 @@ export function buildScheduleFromControls(
 }
 
 interface ScheduleControlsCardProps {
+  lang?: AppLanguage;
   value: ScheduleControlsValue;
   onChange: (next: ScheduleControlsValue) => void;
   compact?: boolean;
 }
 
 export function ScheduleControlsCard({
+  lang = 'en',
   value,
   onChange,
   compact = false,
@@ -63,7 +66,7 @@ export function ScheduleControlsCard({
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
           <Clock className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
-          <span>Schedule</span>
+          <span>{t(lang, 'scheduleLabel')}</span>
         </div>
         {summary && (
           <span className="truncate text-[11px] font-medium text-[var(--accent-text)]">
@@ -74,7 +77,7 @@ export function ScheduleControlsCard({
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[var(--text-secondary)]">Start time</span>
+          <span className="text-[var(--text-secondary)]">{t(lang, 'startTimeLabel')}</span>
           <div className="flex items-center gap-1.5">
             <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
               <button
@@ -86,7 +89,7 @@ export function ScheduleControlsCard({
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                Now
+                {t(lang, 'nowLabel')}
               </button>
               <button
                 type="button"
@@ -103,7 +106,7 @@ export function ScheduleControlsCard({
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                Specific time
+                {t(lang, 'specificTimeLabel')}
               </button>
             </div>
 
@@ -133,7 +136,7 @@ export function ScheduleControlsCard({
               }
               className="h-3.5 w-3.5 accent-[var(--accent)]"
             />
-            <span>Stop downloading at</span>
+            <span>{t(lang, 'stopDownloadingAt')}</span>
           </label>
 
           {value.stopEnabled && (

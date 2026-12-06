@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import { classifyFileName, getItemProgress } from '../../shared/categories';
 import {
-  FILE_CATEGORY_META,
   createDefaultSettings,
   deriveNameFromSource,
   formatBytes,
@@ -29,7 +28,7 @@ import {
   isTorrentFilePath,
   resolveSaveDirForCategory,
 } from '../../shared/constants';
-import { t } from '../../shared/i18n';
+import { t, tFileCategory } from '../../shared/i18n';
 import type {
   AppSettings,
   DirectoryValidationResult,
@@ -625,7 +624,7 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
       {loadingSession ? (
         <div className="flex flex-1 items-center justify-center gap-2 text-sm text-[var(--text-secondary)]">
           <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-text)]" />
-          <span>Loading...</span>
+          <span>{t(settings.language, 'loadingLabel')}</span>
         </div>
       ) : mode === 'confirm' ? (
         <form
@@ -647,10 +646,10 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
               <div className="flex items-center gap-3">
                 <span>
-                  Size: <strong className="text-[var(--text-primary)]">{formatBytes(totalDisplayBytes)}</strong>
+                  {t(settings.language, 'sizeLabel')} <strong className="text-[var(--text-primary)]">{formatBytes(totalDisplayBytes)}</strong>
                 </span>
                 <span>
-                  Free:{' '}
+                  {t(settings.language, 'freeLabel')}{' '}
                   <strong
                     className={
                       dirValidation?.errorCode === 'DISK_FULL'
@@ -660,7 +659,7 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
                   >
                     {dirValidation?.diskSpace
                       ? formatBytes(dirValidation.diskSpace.freeBytes)
-                      : 'Unknown'}
+                      : t(settings.language, 'unknownLabel')}
                   </strong>
                 </span>
               </div>
@@ -669,8 +668,8 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
                   <Loader2 className="h-3 w-3 animate-spin" />
                   <span>
                     {detectedKind === 'torrent'
-                      ? 'Fetching torrent files from peers...'
-                      : 'Checking metadata...'}
+                      ? t(settings.language, 'discoveringTorrentFiles')
+                      : t(settings.language, 'probingSource')}
                   </span>
                 </span>
               )}
@@ -717,7 +716,7 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
                 </label>
                 {hasCustomCategoryDir && !saveDirTouched && (
                   <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--accent-text)]">
-                    Auto-routed: {FILE_CATEGORY_META[detectedCategory].label}
+                    {tFileCategory(settings.language, detectedCategory)}
                   </span>
                 )}
               </div>
@@ -749,11 +748,11 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
                 />
                 <span>
                   {settings.folderRoutingMode === 'per-category'
-                    ? `Always use this folder for ${FILE_CATEGORY_META[detectedCategory].label}`
+                    ? `${t(settings.language, 'alwaysFolder')} (${tFileCategory(settings.language, detectedCategory)})`
                     : t(settings.language, 'alwaysFolder')}
                 </span>
               </label>
-              <DirectoryStatusBanner validation={dirValidation} checking={checkingDir} compact hideOk />
+              <DirectoryStatusBanner lang={settings.language} validation={dirValidation} checking={checkingDir} compact hideOk />
             </div>
 
             {!(multiPartActive && downloadAllParts) && !isMultiSlideSocial && (
@@ -787,9 +786,9 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
                   aria-hidden="true"
                 />
                 <div className="min-w-0">
-                  <div className="font-medium text-[var(--text-primary)]">Anonymous mode</div>
+                  <div className="font-medium text-[var(--text-primary)]">{t(settings.language, 'anonymousDownloadMode')}</div>
                   <div className="truncate text-[11px] text-[var(--text-secondary)]">
-                    PE/MSE encryption · random Peer ID · no LAN/UPnP/HTTP leaks · no seeding
+                    {t(settings.language, 'anonymousShortDesc')}
                   </div>
                 </div>
               </div>
@@ -819,7 +818,7 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
                     onClick={() => setProbeRetryNonce((n) => n + 1)}
                     className="shrink-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
                   >
-                    Retry scan
+                    {t(settings.language, 'retry')}
                   </button>
                 )}
               </div>
@@ -828,6 +827,7 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
 
           {settings.showScheduleInPopup && (
             <ScheduleControlsCard
+              lang={settings.language}
               compact
               value={scheduleVal}
               onChange={setScheduleVal}
@@ -862,7 +862,7 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
               disabled={!canConfirm}
               className="h-8 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-45 cursor-pointer"
             >
-              {submitting ? 'STARTING...' : t(settings.language, 'downloadBtn')}
+              {submitting ? t(settings.language, 'startingLabel') : t(settings.language, 'downloadBtn')}
             </button>
           </div>
         </form>
@@ -873,7 +873,7 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold text-[var(--text-primary)]">
-                    {primaryItem?.name ?? 'Starting download...'}
+                    {primaryItem?.name ?? t(settings.language, 'startingLabel')}
                   </div>
                   <div className="truncate text-[11.5px] text-[var(--text-secondary)]">
                     {trackedItems.length > 1
@@ -888,7 +888,7 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
                       className="inline-flex items-center gap-1 rounded-full bg-[var(--success-soft)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--success)]"
                     >
                       <Shield className="h-3 w-3" aria-hidden="true" />
-                      <span>Anon</span>
+                      <span>{t(settings.language, 'anonymousBadge')}</span>
                     </span>
                   )}
                   <span
@@ -908,7 +908,7 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
                   <span>
                     {primaryItem
                       ? `${formatBytes(primaryItem.downloadedBytes)} / ${formatBytes(primaryItem.totalBytes)}`
-                      : 'Connecting...'}
+                      : t(settings.language, 'statusConnecting')}
                   </span>
                   <span className="font-mono font-semibold text-[var(--text-primary)]">
                     {batchSummary.pct}%
@@ -927,13 +927,13 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
 
               <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
                 <span className="font-mono">
-                  Speed:{' '}
+                  {t(settings.language, 'colDownload')}:{' '}
                   <strong className="text-[var(--text-primary)]">
                     {formatSpeed(batchSummary.speed)}
                   </strong>
                 </span>
                 <span className="font-mono">
-                  ETA:{' '}
+                  {t(settings.language, 'colEta')}:{' '}
                   <strong className="text-[var(--text-primary)]">
                     {primaryItem ? formatEta(primaryItem.etaSeconds) : '—'}
                   </strong>
@@ -980,9 +980,10 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
                         <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                       )}
                       <span>
-                        Files &amp; Folders (
-                        {primaryItem.torrent!.files.filter((f) => f.selected).length}/
-                        {primaryItem.torrent!.files.length} selected)
+                        {t(settings.language, 'filesAndFolders', {
+                          selected: primaryItem.torrent!.files.filter((f) => f.selected).length,
+                          total: primaryItem.torrent!.files.length,
+                        })}
                       </span>
                     </button>
                     {showProgressFiles && (
@@ -1001,7 +1002,7 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
                   </>
                 ) : (
                   <div className="text-[11.5px] text-[var(--text-secondary)]">
-                    Discovering torrent files &amp; folders from peers...
+                    {t(settings.language, 'discoveringTorrentFiles')}
                   </div>
                 )}
               </div>
@@ -1039,7 +1040,7 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
                       className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--accent-hover)] cursor-pointer"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
-                      <span>Open File</span>
+                      <span>{t(settings.language, 'openFile')}</span>
                     </button>
                     <button
                       type="button"
@@ -1051,7 +1052,7 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
                       className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
                     >
                       <FolderOpen className="h-3.5 w-3.5" />
-                      <span>Open Folder</span>
+                      <span>{t(settings.language, 'openFolder')}</span>
                     </button>
                   </>
                 ) : primaryItem?.status === 'error' ? (
@@ -1061,7 +1062,7 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
                     className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--accent-hover)] cursor-pointer"
                   >
                     <RotateCw className="h-3.5 w-3.5" />
-                    <span>Retry</span>
+                    <span>{t(settings.language, 'retry')}</span>
                   </button>
                 ) : primaryItem &&
                   (primaryItem.status === 'paused' || primaryItem.status === 'queued') ? (
@@ -1092,7 +1093,7 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
                     className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[var(--danger)]/45 bg-[var(--danger-soft)]/50 px-3 text-xs font-medium text-[var(--danger)] hover:bg-[var(--danger-soft)] disabled:opacity-45 cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{canceling ? 'Canceling...' : t(settings.language, 'cancel')}</span>
+                    <span>{canceling ? t(settings.language, 'canceling') : t(settings.language, 'cancel')}</span>
                   </button>
                 )}
               </div>
@@ -1102,7 +1103,7 @@ export function CompactDownloadFrame({ sessionId }: CompactDownloadFrameProps) {
                 onClick={() => void window.myload.closeWindow()}
                 className="h-8 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
               >
-                {allCompleted ? 'Close' : t(settings.language, 'hideBackground')}
+                {allCompleted ? t(settings.language, 'close') : t(settings.language, 'hideBackground')}
               </button>
             </div>
           </div>

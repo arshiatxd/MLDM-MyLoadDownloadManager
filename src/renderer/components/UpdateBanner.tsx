@@ -9,9 +9,11 @@ import {
   X,
 } from 'lucide-react';
 import { formatBytes } from '../../shared/constants';
-import type { UpdateStatus } from '../../shared/types';
+import { t } from '../../shared/i18n';
+import type { AppLanguage, UpdateStatus } from '../../shared/types';
 
 interface UpdateBannerProps {
+  lang: AppLanguage;
   status: UpdateStatus;
   onUpdateNow: () => void;
   onPauseUpdate: () => void;
@@ -22,6 +24,7 @@ interface UpdateBannerProps {
 }
 
 export function UpdateBanner({
+  lang,
   status,
   onUpdateNow,
   onPauseUpdate,
@@ -76,7 +79,7 @@ export function UpdateBanner({
           <div className="min-w-0 flex-1">
             {status.state === 'available' && (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold text-white">New Version Available</span>
+                <span className="font-semibold text-white">{t(lang, 'newVersionAvailable')}</span>
                 <span className="inline-flex items-center rounded-md bg-black/25 px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
                   v{status.currentVersion} → v{status.latestVersion || 'latest'}
                 </span>
@@ -92,9 +95,9 @@ export function UpdateBanner({
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between gap-3">
                   <span className="truncate leading-tight font-semibold text-white">
-                    {isPaused ? 'Paused — ' : 'Downloading '}
-                    {status.installerName || `MyLoad v${status.latestVersion || 'latest'}`}
-                    {isDownloading ? '...' : ''}
+                    {t(lang, isPaused ? 'updatePausedLabel' : 'updateDownloading', {
+                      name: status.installerName || `MyLoad v${status.latestVersion || 'latest'}`,
+                    })}
                   </span>
                   <span className="shrink-0 font-mono text-[11px] leading-tight font-medium text-white/90">
                     {formatBytes(status.downloadedBytes ?? 0)}
@@ -121,7 +124,7 @@ export function UpdateBanner({
 
             {isDownloaded && (
               <div className="truncate font-semibold text-white">
-                MyLoad v{status.latestVersion} downloaded and ready to install
+                {t(lang, 'updateDownloadedReady', { ver: status.latestVersion || '' })}
               </div>
             )}
           </div>
@@ -138,7 +141,7 @@ export function UpdateBanner({
                     onChange={(e) => setDontShowAgain(e.target.checked)}
                     className="h-3.5 w-3.5 cursor-pointer accent-white"
                   />
-                  <span>Don&apos;t show again</span>
+                  <span>{t(lang, 'dontShowAgain')}</span>
                 </label>
               )}
 
@@ -148,7 +151,7 @@ export function UpdateBanner({
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/25 bg-black/20 px-2.5 text-[12px] font-medium text-white hover:bg-black/30 cursor-pointer"
               >
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>View on GitHub</span>
+                <span>{t(lang, 'viewOnGithub')}</span>
               </button>
 
               <button
@@ -159,10 +162,10 @@ export function UpdateBanner({
                 <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>
                   {isDownloaded
-                    ? 'Install & Restart'
+                    ? t(lang, 'installAndRestart')
                     : status.installerUrl
-                      ? 'Download & Install Now'
-                      : 'Download on GitHub'}
+                      ? t(lang, 'downloadAndInstallNow')
+                      : t(lang, 'downloadOnGithub')}
                 </span>
               </button>
 
@@ -186,7 +189,7 @@ export function UpdateBanner({
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/25 bg-black/20 px-2.5 text-[12px] font-medium text-white hover:bg-black/30 cursor-pointer"
               >
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>View on GitHub</span>
+                <span>{t(lang, 'viewOnGithub')}</span>
               </button>
 
               <div

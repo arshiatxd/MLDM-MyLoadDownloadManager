@@ -33,6 +33,153 @@ const BROWSER_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36';
 
 const AUDIO_FORMATS = new Set<MediaOutputFormat>(['mp3', 'wav', 'm4a', 'flac', 'opus']);
+const SPOTIFY_CONCURRENCY = 3;
+const SPOTIFY_ESTIMATED_TRACK_BYTES = 5 * 1024 * 1024;
+const SPOTIFY_PROGRESS_EMIT_INTERVAL_MS = 200;
+
+interface YtDlpProgressSnapshot {
+  pct: number;
+  totalBytes: number | null;
+  downloadedBytes: number;
+  speedBytesPerSec: number;
+  etaSeconds: number | null;
+}
+
+export function parseYtDlpProgressLine(line: string): YtDlpProgressSnapshot | null {
+  const prog = line.match(
+    /\[download\]\s+(\d+(?:\.\d+)?)%\s+of\s+~?\s*(\d+(?:\.\d+)?)\s*([KMG]?i?B)(?:\s+at\s+(\d+(?:\.\d+)?)\s*([KMG]?i?B)\/s)?(?:\s+ETA\s+(\S+))?/i
+  );
+  if (!prog) return null;
+  const pct = Math.max(0, Math.min(100, parseFloat(prog[1])));
+  const totalBytes = parseSizeToBytes(prog[2], prog[3]);
+  const speedBytesPerSec = prog[4] && prog[5] ? parseSizeToBytes(prog[4], prog[5]) ?? 0 : 0;
+  const etaSeconds = prog[6] ? parseEtaText(prog[6]) : null;
+  const downloadedBytes = totalBytes ? Math.round((pct / 100) * totalBytes) : 0;
+  return {
+    pct,
+    totalBytes,
+    downloadedBytes,
+    speedBytesPerSec,
+    etaSeconds,
+  };
+}
+
+export function buildSpotifySearchQueries(artist: string, title: string): string[] {
+  const cleanArtist = artist.trim();
+  const cleanTitle = title.trim();
+  const base =
+    cleanArtist && cleanArtist.toLowerCase() !== 'unknown artist'
+      ? `${cleanArtist} - ${cleanTitle}`
+      : cleanTitle;
+  const unique = new Set<string>([
+    `ytsearch1:${base} official audio`,
+    `ytsearch1:${base} audio`,
+    `ytsearch1:${base}`,
+    `scsearch1:${base}`,
+  ]);
+  return Array.from(unique);
+}
+
+export function buildSpotifyYtDlpArgs(params: {
+  query: string;
+  outputPattern: string;
+  ffmpegPath: string | null;
+  limitRateBytesPerSec?: number | null;
+}): string[] {
+  const { query, outputPattern, ffmpegPath, limitRateBytesPerSec } = params;
+  const args: string[] = [
+    '-f',
+    'bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio/best',
+    '--newline',
+    '--progress',
+    '--no-warnings',
+    '--no-playlist',
+    '--no-mtime',
+    '--ignore-config',
+    '--continue',
+    '--socket-timeout',
+    '15',
+    '--retries',
+    '4',
+    '--fragment-retries',
+    '4',
+    '--extractor-retries',
+    '3',
+    '--file-access-retries',
+    '3',
+    '--retry-sleep',
+    '1',
+  ];
+
+  if (
+    typeof limitRateBytesPerSec === 'number' &&
+    Number.isFinite(limitRateBytesPerSec) &&
+    limitRateBytesPerSec > 0
+  ) {
+    args.push(
+      '--limit-rate',
+      String(Math.max(1024, Math.floor(limitRateBytesPerSec))),
+      '--concurrent-fragments',
+      '1'
+    );
+  } else {
+    args.push(
+      '--concurrent-fragments',
+      '4',
+      '--buffer-size',
+      '512K',
+      '--http-chunk-size',
+      '2M'
+    );
+  }
+
+  if (ffmpegPath) {
+    args.push('--ffmpeg-location', path.dirname(ffmpegPath));
+  }
+
+  args.push('-o', outputPattern, '--', query);
+  return args;
+}
+
+export function isValidCoverImageFile(filePath: string): boolean {
+  try {
+    const stat = fs.statSync(filePath);
+    if (!stat.isFile() || stat.size < 256) return false;
+    const fd = fs.openSync(filePath, 'r');
+    try {
+      const header = Buffer.alloc(16);
+      const read = fs.readSync(fd, header, 0, header.length, 0);
+      if (read < 4) return false;
+      const isJpeg = header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff;
+      const isPng =
+        header[0] === 0x89 && header[1] === 0x50 && header[2] === 0x4e && header[3] === 0x47;
+      const isWebp =
+        read >= 12 &&
+        header.subarray(0, 4).toString('ascii') === 'RIFF' &&
+        header.subarray(8, 12).toString('ascii') === 'WEBP';
+      const isGif = header.subarray(0, 3).toString('ascii') === 'GIF';
+      return isJpeg || isPng || isWebp || isGif;
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return false;
+  }
+}
+
+export function isCompletedStageAudioFile(fileName: string, rawStem: string): boolean {
+  if (!fileName.startsWith(`${rawStem}.`)) return false;
+  const lower = fileName.toLowerCase();
+  if (
+    lower.endsWith('.part') ||
+    lower.endsWith('.ytdl') ||
+    lower.endsWith('.temp') ||
+    lower.endsWith('.tmp')
+  ) {
+    return false;
+  }
+  return true;
+}
 
 function parseSizeToBytes(numStr: string, unit: string): number | null {
   const val = parseFloat(numStr);
@@ -747,21 +894,14 @@ export class SocialMediaDownloader {
         printedFilePath = line.slice('MYLOAD_FINAL:'.length).trim();
         return;
       }
-      const prog = line.match(
-        /\[download\]\s+(\d+(?:\.\d+)?)%\s+of\s+~?\s*(\d+(?:\.\d+)?)\s*([KMG]?i?B)(?:\s+at\s+(\d+(?:\.\d+)?)\s*([KMG]?i?B)\/s)?(?:\s+ETA\s+(\S+))?/i
-      );
+      const prog = parseYtDlpProgressLine(line);
       if (prog) {
-        const pct = Math.max(0, Math.min(100, parseFloat(prog[1])));
-        const total = parseSizeToBytes(prog[2], prog[3]);
-        const speed = prog[4] && prog[5] ? parseSizeToBytes(prog[4], prog[5]) ?? 0 : 0;
-        const eta = prog[6] ? parseEtaText(prog[6]) : null;
-        const downloaded = total ? Math.round((pct / 100) * total) : 0;
         opts.onProgress({
           status: 'downloading',
-          totalBytes: total,
-          downloadedBytes: downloaded,
-          downloadSpeed: speed,
-          etaSeconds: eta,
+          totalBytes: prog.totalBytes,
+          downloadedBytes: prog.downloadedBytes,
+          downloadSpeed: prog.speedBytesPerSec,
+          etaSeconds: prog.etaSeconds,
         });
       }
     };
@@ -843,156 +983,351 @@ export class SocialMediaDownloader {
       );
     }
 
-    const builtTracks: Array<{ name: string; filePath: string; bytes: number }> = [];
+    const builtTracks: Array<{ index: number; name: string; filePath: string; bytes: number }> = [];
+    const failedTracks: string[] = [];
     const totalCount = tracks.length;
-    const totalEstimated = totalCount * 5 * 1024 * 1024;
-    opts.onProgress({ status: 'downloading', totalBytes: totalEstimated, downloadedBytes: 0 });
+    const padWidth = Math.max(2, String(totalCount).length);
+    const hasSpeedLimit =
+      typeof opts.limitRateBytesPerSec === 'number' &&
+      Number.isFinite(opts.limitRateBytesPerSec) &&
+      opts.limitRateBytesPerSec > 0;
+    const concurrency = isSingle || hasSpeedLimit ? 1 : Math.min(SPOTIFY_CONCURRENCY, totalCount);
 
-    try {
-      for (let i = 0; i < totalCount; i += 1) {
-        if (signal.aborted) throw new Error('Download canceled');
-        const track = tracks[i];
-        const artist = track.artist || 'Unknown Artist';
-        const title = track.title || `Track ${i + 1}`;
-        const album = track.album || req.title || title;
+    interface TrackProgressState {
+      downloadedBytes: number;
+      totalBytes: number;
+      speedBytesPerSec: number;
+      completed: boolean;
+      failed: boolean;
+    }
 
-        const trackPrefix =
-          totalCount > 1 ? `${String(i + 1).padStart(2, '0')} - ` : '';
-        const customSingle = isSingle ? req.fileName?.trim() : undefined;
-        const targetFileName = sanitizeFileName(
-          customSingle
-            ? customSingle.toLowerCase().endsWith(`.${format}`)
-              ? customSingle
-              : `${customSingle}.${format}`
-            : `${trackPrefix}${artist} - ${title}.${format}`
+    const progressMap = new Map<number, TrackProgressState>();
+    for (let i = 0; i < totalCount; i += 1) {
+      progressMap.set(i, {
+        downloadedBytes: 0,
+        totalBytes: SPOTIFY_ESTIMATED_TRACK_BYTES,
+        speedBytesPerSec: 0,
+        completed: false,
+        failed: false,
+      });
+    }
+
+    let lastEmitAt = 0;
+    const emitAggregatedProgress = (force = false) => {
+      if (signal.aborted) return;
+      const now = Date.now();
+      if (!force && now - lastEmitAt < SPOTIFY_PROGRESS_EMIT_INTERVAL_MS) return;
+      lastEmitAt = now;
+
+      let downloadedSum = 0;
+      let totalSum = 0;
+      let speedSum = 0;
+      for (const st of progressMap.values()) {
+        if (st.failed) continue;
+        downloadedSum += st.downloadedBytes;
+        totalSum += Math.max(st.downloadedBytes, st.totalBytes);
+        if (!st.completed) {
+          speedSum += st.speedBytesPerSec;
+        }
+      }
+      const remaining = Math.max(0, totalSum - downloadedSum);
+      const etaSeconds =
+        speedSum > 0 && remaining > 0 ? Math.max(1, Math.round(remaining / speedSum)) : null;
+
+      opts.onProgress({
+        status: 'downloading',
+        downloadedBytes: downloadedSum,
+        totalBytes: Math.max(totalSum, downloadedSum),
+        downloadSpeed: speedSum,
+        etaSeconds,
+      });
+    };
+
+    const cleanupRawStem = async (rawStem: string) => {
+      const files = await fs.promises.readdir(stageDir).catch(() => [] as string[]);
+      await Promise.all(
+        files
+          .filter((f) => f.startsWith(`${rawStem}.`))
+          .map((f) => fs.promises.rm(path.join(stageDir, f), { force: true }).catch(() => {}))
+      );
+    };
+
+    const buildFfmpegArgs = (params: {
+      rawPath: string;
+      coverPath: string;
+      includeCover: boolean;
+      outputPath: string;
+      artist: string;
+      title: string;
+      album: string;
+      track: SocialMediaItem;
+    }): string[] => {
+      const { rawPath, coverPath, includeCover, outputPath, artist, title, album, track } = params;
+      const ffArgs: string[] = ['-y', '-i', rawPath];
+      const supportsCover = includeCover && ['mp3', 'm4a', 'flac'].includes(format);
+      if (supportsCover) {
+        ffArgs.push('-i', coverPath, '-map', '0:a', '-map', '1:v', '-c:v', 'mjpeg');
+        if (format === 'mp3') {
+          ffArgs.push('-id3v2_version', '3');
+        }
+        ffArgs.push(
+          '-metadata:s:v',
+          'title=Album cover',
+          '-metadata:s:v',
+          'comment=Cover (front)',
+          '-disposition:v:0',
+          'attached_pic'
         );
-        const finalTrackPath =
-          bundleMode === 'zip' || !isSingle
-            ? path.join(bundleMode === 'zip' ? stageDir : destFolder, targetFileName)
-            : await allocateUniqueFilePath(opts.saveDir, targetFileName);
+      } else {
+        ffArgs.push('-map', '0:a');
+      }
 
-        const rawStem = `raw-${i}`;
-        const rawPattern = path.join(stageDir, `${rawStem}.%(ext)s`);
+      if (format === 'mp3') {
+        const br = req.quality === '192k' ? '192k' : req.quality === '128k' ? '128k' : '320k';
+        ffArgs.push('-c:a', 'libmp3lame', '-b:a', br);
+      } else if (format === 'm4a') {
+        const br = req.quality === '192k' ? '192k' : req.quality === '128k' ? '128k' : '256k';
+        ffArgs.push('-c:a', 'aac', '-b:a', br);
+      } else if (format === 'flac') {
+        ffArgs.push('-c:a', 'flac');
+      } else if (format === 'wav') {
+        ffArgs.push('-c:a', 'pcm_s16le');
+      } else if (format === 'opus') {
+        ffArgs.push('-c:a', 'libopus');
+      }
 
-        const queries = [
-          `ytsearch1:${artist} - ${title} official audio`,
-          `ytsearch1:${artist} - ${title}`,
-        ];
-        let downloadedRawPath = '';
-        for (const query of queries) {
-          const spArgs = [
-            '-f',
-            'bestaudio/best',
-            '--no-warnings',
-            '--no-playlist',
-            '--continue',
-            ...(typeof opts.limitRateBytesPerSec === 'number' &&
-            Number.isFinite(opts.limitRateBytesPerSec) &&
-            opts.limitRateBytesPerSec > 0
-              ? ['--limit-rate', String(Math.max(1024, Math.floor(opts.limitRateBytesPerSec)))]
-              : []),
-            '-o',
-            rawPattern,
-            '--',
-            query,
-          ];
-          const dlRes = await runProcess(ytDlp, spArgs, { signal, timeoutMs: 120000 });
+      ffArgs.push(
+        '-metadata',
+        `title=${title}`,
+        '-metadata',
+        `artist=${artist}`,
+        '-metadata',
+        `album=${album}`
+      );
+      if (track.trackNumber) {
+        ffArgs.push(
+          '-metadata',
+          `track=${track.trackNumber}${track.totalTracks ? `/${track.totalTracks}` : ''}`
+        );
+      }
+      if (track.releaseYear) {
+        ffArgs.push('-metadata', `date=${track.releaseYear}`);
+      }
+      ffArgs.push(outputPath);
+      return ffArgs;
+    };
+
+    const processTrack = async (i: number): Promise<void> => {
+      if (signal.aborted) throw new Error('Download canceled');
+      const track = tracks[i];
+      const artist = track.artist || 'Unknown Artist';
+      const title = track.title || `Track ${i + 1}`;
+      const album = track.album || req.title || title;
+      const trackLabel = `${artist} - ${title}`;
+      const trackState = progressMap.get(i)!;
+
+      const trackPrefix = totalCount > 1 ? `${String(i + 1).padStart(padWidth, '0')} - ` : '';
+      const customSingle = isSingle ? req.fileName?.trim() : undefined;
+      const targetFileName = sanitizeFileName(
+        customSingle
+          ? customSingle.toLowerCase().endsWith(`.${format}`)
+            ? customSingle
+            : `${customSingle}.${format}`
+          : `${trackPrefix}${artist} - ${title}.${format}`
+      );
+      const finalTrackPath =
+        bundleMode === 'zip' || !isSingle
+          ? path.join(bundleMode === 'zip' ? stageDir : destFolder, targetFileName)
+          : await allocateUniqueFilePath(opts.saveDir, targetFileName);
+
+      const rawStem = `raw-${i}`;
+      const rawPattern = path.join(stageDir, `${rawStem}.%(ext)s`);
+      const coverPath = path.join(stageDir, `cover-${i}.jpg`);
+      const coverUrl = track.thumbnailUrl || req.items[0]?.thumbnailUrl;
+      const coverPromise = coverUrl
+        ? downloadAssetToFile(coverUrl, coverPath).then(
+            (ok) => ok && isValidCoverImageFile(coverPath)
+          )
+        : Promise.resolve(false);
+
+      const queries = buildSpotifySearchQueries(artist, title);
+      let downloadedRawPath = '';
+      let lastQueryError = '';
+
+      for (let qIdx = 0; qIdx < queries.length; qIdx += 1) {
+        if (signal.aborted) throw new Error('Download canceled');
+        const query = queries[qIdx];
+        if (qIdx > 0) {
+          await cleanupRawStem(rawStem);
+          trackState.downloadedBytes = 0;
+          trackState.speedBytesPerSec = 0;
+          emitAggregatedProgress();
+        }
+
+        const spArgs = buildSpotifyYtDlpArgs({
+          query,
+          outputPattern: rawPattern,
+          ffmpegPath: ffmpeg,
+          limitRateBytesPerSec: opts.limitRateBytesPerSec,
+        });
+
+        const onLine = (line: string) => {
+          if (signal.aborted) return;
+          const prog = parseYtDlpProgressLine(line);
+          if (!prog) return;
+          trackState.downloadedBytes = prog.downloadedBytes;
+          if (prog.totalBytes && prog.totalBytes > 0) {
+            trackState.totalBytes = prog.totalBytes;
+          }
+          trackState.speedBytesPerSec = prog.speedBytesPerSec;
+          emitAggregatedProgress();
+        };
+
+        try {
+          const dlRes = await runProcess(ytDlp, spArgs, {
+            signal,
+            timeoutMs: 90000,
+            onStdoutLine: onLine,
+            onStderrLine: onLine,
+          });
           if (dlRes.code === 0) {
             const stageFiles = await fs.promises.readdir(stageDir);
-            const found = stageFiles.find(
-              (f) => f.startsWith(`${rawStem}.`) && !f.endsWith('.part')
-            );
+            const found = stageFiles.find((f) => isCompletedStageAudioFile(f, rawStem));
             if (found) {
               downloadedRawPath = path.join(stageDir, found);
               break;
             }
+          } else {
+            lastQueryError =
+              dlRes.stderr.split(/\r?\n/).find((l) => l.trim().length > 0)?.trim() ||
+              `yt-dlp exited with code ${dlRes.code}`;
           }
+        } catch (err) {
+          if (signal.aborted) throw new Error('Download canceled');
+          lastQueryError = err instanceof Error ? err.message : String(err);
         }
 
-        if (!downloadedRawPath || !fs.existsSync(downloadedRawPath)) {
-          throw new Error(`Unable to find audio stream for "${artist} - ${title}"`);
+        if (qIdx < queries.length - 1) {
+          await new Promise((r) => setTimeout(r, 400 * (qIdx + 1)));
         }
+      }
 
-        const coverPath = path.join(stageDir, `cover-${i}.jpg`);
-        const coverUrl = track.thumbnailUrl || req.items[0]?.thumbnailUrl;
-        const hasCover = coverUrl ? await downloadAssetToFile(coverUrl, coverPath) : false;
-
-        const ffArgs: string[] = ['-y', '-i', downloadedRawPath];
-        const supportsCover = hasCover && ['mp3', 'm4a', 'flac'].includes(format);
-        if (supportsCover) {
-          ffArgs.push('-i', coverPath, '-map', '0:a', '-map', '1:v', '-c:v', 'mjpeg');
-          if (format === 'mp3') {
-            ffArgs.push('-id3v2_version', '3');
-          }
-          ffArgs.push(
-            '-metadata:s:v',
-            'title=Album cover',
-            '-metadata:s:v',
-            'comment=Cover (front)',
-            '-disposition:v:0',
-            'attached_pic'
-          );
-        } else {
-          ffArgs.push('-map', '0:a');
-        }
-
-        if (format === 'mp3') {
-          const br = req.quality === '192k' ? '192k' : req.quality === '128k' ? '128k' : '320k';
-          ffArgs.push('-c:a', 'libmp3lame', '-b:a', br);
-        } else if (format === 'm4a') {
-          const br = req.quality === '192k' ? '192k' : req.quality === '128k' ? '128k' : '256k';
-          ffArgs.push('-c:a', 'aac', '-b:a', br);
-        } else if (format === 'flac') {
-          ffArgs.push('-c:a', 'flac');
-        } else if (format === 'wav') {
-          ffArgs.push('-c:a', 'pcm_s16le');
-        } else if (format === 'opus') {
-          ffArgs.push('-c:a', 'libopus');
-        }
-
-        ffArgs.push(
-          '-metadata',
-          `title=${title}`,
-          '-metadata',
-          `artist=${artist}`,
-          '-metadata',
-          `album=${album}`
+      if (!downloadedRawPath || !fs.existsSync(downloadedRawPath)) {
+        await fs.promises.rm(coverPath, { force: true }).catch(() => {});
+        throw new Error(
+          lastQueryError
+            ? `Unable to download "${trackLabel}": ${lastQueryError}`
+            : `Unable to find audio stream for "${trackLabel}"`
         );
-        if (track.trackNumber) {
-          ffArgs.push(
-            '-metadata',
-            `track=${track.trackNumber}${track.totalTracks ? `/${track.totalTracks}` : ''}`
-          );
-        }
-        if (track.releaseYear) {
-          ffArgs.push('-metadata', `date=${track.releaseYear}`);
-        }
-        ffArgs.push(finalTrackPath);
+      }
 
-        const ffRes = await runProcess(ffmpeg, ffArgs, { signal, timeoutMs: 180000 });
-        if (ffRes.code !== 0 || !fs.existsSync(finalTrackPath)) {
-          throw new Error(`Audio encoding failed for "${artist} - ${title}"`);
+      const hasCover = await coverPromise;
+      trackState.speedBytesPerSec = 0;
+
+      let ffRes = await runProcess(
+        ffmpeg,
+        buildFfmpegArgs({
+          rawPath: downloadedRawPath,
+          coverPath,
+          includeCover: hasCover,
+          outputPath: finalTrackPath,
+          artist,
+          title,
+          album,
+          track,
+        }),
+        { signal, timeoutMs: 180000 }
+      );
+
+      if ((ffRes.code !== 0 || !fs.existsSync(finalTrackPath)) && hasCover) {
+        await fs.promises.rm(finalTrackPath, { force: true }).catch(() => {});
+        ffRes = await runProcess(
+          ffmpeg,
+          buildFfmpegArgs({
+            rawPath: downloadedRawPath,
+            coverPath,
+            includeCover: false,
+            outputPath: finalTrackPath,
+            artist,
+            title,
+            album,
+            track,
+          }),
+          { signal, timeoutMs: 180000 }
+        );
+      }
+
+      await fs.promises.rm(downloadedRawPath, { force: true }).catch(() => {});
+      await fs.promises.rm(coverPath, { force: true }).catch(() => {});
+
+      if (ffRes.code !== 0 || !fs.existsSync(finalTrackPath)) {
+        throw new Error(`Audio encoding failed for "${trackLabel}"`);
+      }
+
+      const st = await fs.promises.stat(finalTrackPath);
+      builtTracks.push({
+        index: i,
+        name: path.basename(finalTrackPath),
+        filePath: finalTrackPath,
+        bytes: st.size,
+      });
+
+      trackState.completed = true;
+      trackState.downloadedBytes = st.size;
+      trackState.totalBytes = st.size;
+      trackState.speedBytesPerSec = 0;
+      emitAggregatedProgress(true);
+    };
+
+    emitAggregatedProgress(true);
+
+    try {
+      let nextIndex = 0;
+      const worker = async () => {
+        while (true) {
+          if (signal.aborted) throw new Error('Download canceled');
+          const idx = nextIndex;
+          nextIndex += 1;
+          if (idx >= totalCount) return;
+
+          try {
+            await processTrack(idx);
+          } catch (err) {
+            if (signal.aborted) throw err;
+            const trackState = progressMap.get(idx);
+            if (trackState) {
+              trackState.failed = true;
+              trackState.speedBytesPerSec = 0;
+            }
+            const msg = err instanceof Error ? err.message : String(err);
+            if (isSingle) {
+              throw err;
+            }
+            failedTracks.push(msg);
+            this.logger.warn('Media', `Skipping Spotify track ${idx + 1}/${totalCount}: ${msg}`, id);
+            emitAggregatedProgress(true);
+          }
         }
+      };
 
-        await fs.promises.rm(downloadedRawPath, { force: true }).catch(() => {});
-        if (hasCover) {
-          await fs.promises.rm(coverPath, { force: true }).catch(() => {});
-        }
+      const workers: Array<Promise<void>> = [];
+      for (let w = 0; w < concurrency; w += 1) {
+        workers.push(worker());
+      }
+      await Promise.all(workers);
 
-        const st = await fs.promises.stat(finalTrackPath);
-        builtTracks.push({
-          name: path.basename(finalTrackPath),
-          filePath: finalTrackPath,
-          bytes: st.size,
-        });
+      if (builtTracks.length === 0) {
+        throw new Error(failedTracks[0] || 'Unable to download any tracks from this Spotify link.');
+      }
 
-        const accumulated = builtTracks.reduce((sum, b) => sum + b.bytes, 0);
-        const estimatedRemaining = Math.max(0, totalCount - (i + 1)) * Math.max(st.size, 4 * 1024 * 1024);
-        opts.onProgress({
-          status: 'downloading',
-          downloadedBytes: accumulated,
-          totalBytes: accumulated + estimatedRemaining,
-        });
+      builtTracks.sort((a, b) => a.index - b.index);
+
+      if (failedTracks.length > 0) {
+        this.logger.warn(
+          'Media',
+          `Spotify playlist finished with ${builtTracks.length}/${totalCount} tracks downloaded (${failedTracks.length} failed).`,
+          id
+        );
       }
 
       if (isSingle) {
@@ -1019,10 +1354,14 @@ export class SocialMediaDownloader {
       }
 
       const folderBytes = builtTracks.reduce((sum, t) => sum + t.bytes, 0);
+      const countLabel =
+        failedTracks.length > 0
+          ? `${builtTracks.length}/${totalCount} tracks`
+          : `${builtTracks.length} tracks`;
       opts.onComplete(
         destFolder,
         folderBytes,
-        `${path.basename(destFolder)} (${builtTracks.length} tracks)`
+        `${path.basename(destFolder)} (${countLabel})`
       );
     } finally {
       await fs.promises.rm(stageDir, { recursive: true, force: true }).catch(() => {});
